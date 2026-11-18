@@ -1005,3 +1005,28 @@ html[data-theme="dark"] .offers-rx-profile:hover {background: #162032;}
   box-shadow: 0 8px 18px -4px rgba(15,122,58,0.55), 0 16px 32px -8px rgba(34,197,94,0.6);
 }
 .lc-match-btn:active, html[data-theme="dark"] .lc-match-btn:active { box-shadow: 0 3px 8px -2px rgba(15,122,58,0.5); }
+
+/* Match Engine button shimmer + green "N Matches" counter (2026-11-18, user
+   request): the Match Engine button gets its light sweep back (the aiShimmer
+   glide it had before the 2026-11-01 flat-green change, a little brighter so
+   it shows on the green gradient). The own listing's "N Matches" counter uses
+   the same green gradient + light green edge, and keeps its heartbeat with a
+   green glow. Same rules in livemarket.css and listing-card.css. */
+.lc-match-btn::before {
+  display: block; content: ''; position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+  animation: aiShimmer 3s ease-in-out infinite; pointer-events: none;
+}
+.lc-aim-btn, html[data-theme="dark"] .lc-aim-btn {
+  background:
+    linear-gradient(90deg, #0f7a3a 0%, #129247 40%, #18a94f 72%, #22c55e 100%) padding-box,
+    linear-gradient(90deg, #16a34a 0%, #22c55e 55%, #86efac 100%) border-box;
+  border: 1.5px solid transparent;
+  animation-name: aimBeatAi;
+}
+.lc-aim-count { color: #fff; }
+.lc-aim-text { color: #dcfce7; }
+@media (prefers-reduced-motion: reduce) {
+  .lc-match-btn::before { animation: none; display: none; }
+  .lc-aim-btn { animation: none !important; }
+}
