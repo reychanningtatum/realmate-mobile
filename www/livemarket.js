@@ -223,6 +223,32 @@ function safeText(str) {
         .replace(/\n/g, '<br>');
 }
 
+// Portal auto-repost (2026-12-08, user request): every post comes back to the
+// top of the Portal every 5 days. A post counts as "reposted" at day 5, 10, 15 …
+// after it was created; the Portal sorts by that time, so an older post jumps
+// back up. Worked out from created_at alone, so every viewer sees the same order
+// with no database change, no scheduled job and no new match alert. A completed
+// (sold) post is never reposted. The ONE source for the Portal's post time —
+// the sorts in applyFilters() and the card's time line both read it.
+const PORTAL_REPOST_DAYS = 5;
+function portalPostedAt(listing, now) {
+    const t = new Date(listing && listing.created_at).getTime();
+    if (!isFinite(t)) return 0;
+    if (listing.status === 'sold') return t;
+    const period = PORTAL_REPOST_DAYS * 86400000;
+    const age = (now == null ? Date.now() : now) - t;
+    if (age < period) return t;
+    return t + Math.floor(age / period) * period;
+}
+// The card's time line: "2h ago", or "Reposted · 2h ago" once a post has been
+// brought back to the top.
+function portalTimeLabel(listing) {
+    const at = portalPostedAt(listing);
+    const t = new Date(listing && listing.created_at).getTime();
+    if (!at || !isFinite(t) || at === t) return timeAgo(listing && listing.created_at);
+    return 'Reposted · ' + timeAgo(new Date(at).toISOString());
+}
+
 function timeAgo(dateStr) {
     const diff = Date.now() - new Date(dateStr);
     const m = Math.floor(diff / 60000);
@@ -2266,7 +2292,7 @@ function buildListingCard(listing, matchLabel = null, fmvResult = null, matchCou
             </div>
             <div class="lc-profile-meta" ${userClick}>
                 <div class="lc-profile-name"><span class="lc-seller-name-text">${listing.user_name || 'Unknown'}</span>${(!listing.is_anonymous && listing.user_verified_as && window.RMVerified) ? '&#8288;' + RMVerified.seal(listing.user_verified_as, 14).trimStart() : ''}</div>
-                <div class="lc-profile-time">${timeAgo(listing.created_at)}</div>
+                <div class="lc-profile-time">${portalTimeLabel(listing)}</div>
             </div>
             <div class="lc-profile-actions">
                 ${headerMatchBtn}
@@ -3820,18 +3846,20 @@ function applyFilters() {
         });
     } catch(e) { console.warn('FMV error:', e); }
 
-    // NEWEST active first everywhere. On the MATCHES tab, a brand-new match must be
+    // NEWEST active first everywhere — "newest" = the post's latest 5-day repost
+    // time (portalPostedAt), so every post comes back to the top every 5 days.
+    // On the MATCHES tab, a brand-new match must be
     // the topmost match — recency is the primary sort; match score only breaks ties
     // between posts of the same age (previously it sorted by score alone, so a newer
     // match landed below an older high-scoring one).
     if (activeCategory === 'MATCHES') {
         pool.sort((a, b) => byRelevance(a, b) ||
-            (new Date(b.created_at) - new Date(a.created_at)) ||
+            (portalPostedAt(b) - portalPostedAt(a)) ||
             ((matchMap.get(b.id)?.matchScore || 0) - (matchMap.get(a.id)?.matchScore || 0)));
     } else {
         // Most relevant search results first; newest first when equally relevant
         // (and always, when there is no search).
-        pool.sort((a, b) => byRelevance(a, b) || (new Date(b.created_at) - new Date(a.created_at)));
+        pool.sort((a, b) => byRelevance(a, b) || (portalPostedAt(b) - portalPostedAt(a)));
     }
     // Nexus personalization re-rank (spec §6): reorder the ALREADY-ELIGIBLE matches
     // by behavioural relevance to the current user. Gated by NEXUS_ENGINE +
