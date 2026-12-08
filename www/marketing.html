@@ -37,7 +37,7 @@
   /* Leaving to the Login page: drop an opaque dark CURTAIN over the marketing page
      (rmGoLogin adds .rm-leaving -> the cover fades in), THEN navigate. index.html
      starts with the same #080f1a curtain and lifts it to reveal the login. */
-  #rmLeaveCover{ position:fixed; inset:0; z-index:99999; background:#080f1a;
+  #rmLeaveCover{ position:fixed; inset:0; z-index:99999; background:#ffffff;   /* white: the sign-in page is white too (2026-12-08) */
     pointer-events:none; opacity:0; visibility:hidden; transition:opacity .24s ease; }
   body.rm-leaving #rmLeaveCover{ visibility:visible; opacity:1; }
   #rmLeaveCover.rm-light{ background:#ffffff; }   /* to the white Post a Listing page */
@@ -1382,10 +1382,10 @@ Asking ₱52M, ready for turnover.</p>
       // If we arrived under the lift animation, clear it so the drop transition runs.
       document.documentElement.classList.remove('rm-arriving');
       if (cover){ cover.style.animation='none'; cover.style.opacity=''; cover.style.visibility=''; void cover.offsetWidth; }
-      // The sign-in page is dark → dark curtain. Post a Listing (post.html) is white
-      // like this page → a white curtain, so the hand-off never flashes dark.
-      if (cover) cover.classList.toggle('rm-light', /(^|\/)post\.html/.test(dest || ''));
-      document.body.classList.add('rm-leaving'); // fades the dark curtain in
+      // Sign-in (index.html) and Post a Listing (post.html) are both white like this
+      // page → a white curtain, so the hand-off never flashes dark (2026-12-08).
+      if (cover) cover.classList.toggle('rm-light', /(^|\/)(post|index)\.html/.test(dest || 'index.html'));
+      document.body.classList.add('rm-leaving'); // fades the white curtain in
       var done = false, nav = function(){ if (done) return; done = true; go(); };
       if (cover) cover.addEventListener('transitionend', nav, { once:true });
       setTimeout(nav, 300); // fallback if transitionend doesn't fire
