@@ -120,33 +120,7 @@ html.rm-inmatch .rm-ptr{display:none!important}</style>
         <button class="chip" data-cat="WILLING TO RENT" onclick="selectAiMatchesCat(this)">Willing to Rent</button>
         <button class="chip" data-cat="WILLING TO LEASE" onclick="selectAiMatchesCat(this)">Willing to Lease</button>
       </div>
-      <!-- 3. Location filter — full-width row, below categories, above search -->
-      <div class="filter-location-row">
-        <div class="location-wrap location-wrap-row" id="marketLocationFilter">
-          <!-- Hidden native <select> kept as the value store + fallback so the
-               existing filtering logic (applyLocationFilter / applyFilters, encoded
-               region:/prov:/city: values) is unchanged. The custom UI below mirrors it. -->
-          <select id="locationInput" class="loc-native" onchange="applyLocationFilter()" aria-label="Filter by location" tabindex="-1" aria-hidden="true">
-            <option value="">All Locations</option>
-          </select>
-          <button type="button" class="loc-trigger" id="locTrigger" onclick="toggleLocationPanel(event)" aria-haspopup="listbox" aria-expanded="false">
-            <i class="fas fa-map-marker-alt loc-trigger-pin"></i>
-            <span class="loc-trigger-label" id="locTriggerLabel">All Locations</span>
-            <i class="fas fa-chevron-down loc-trigger-chevron"></i>
-          </button>
-          <div class="loc-panel" id="locPanel" role="listbox" aria-label="Filter by location" hidden>
-            <div class="loc-selected-row">
-              <span class="loc-check"><i class="fas fa-check"></i></span>
-              <span class="loc-selected-text" id="locSelectedText">All Locations</span>
-            </div>
-            <div class="loc-search-wrap">
-              <i class="fas fa-search"></i>
-              <input type="text" id="locSearchInput" placeholder="Search location..." oninput="filterLocationOptions(this.value)" autocomplete="off">
-            </div>
-            <div class="loc-options" id="locOptions"></div>
-          </div>
-        </div>
-      </div>
+      <!-- (Location filter removed 2026-12-08, user request — search still finds places.) -->
       <!-- 4. Search -->
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; padding:0 6px;">
         <div class="search-wrap" style="flex:1; min-width:160px; position:relative;">
@@ -481,7 +455,7 @@ html.rm-inmatch .rm-ptr{display:none!important}</style>
   <script src="nexus-rank.js?v=20260925a"></script>
   <script src="block-report.js?v=20261030f"></script>
   <script src="deactivation.js?v=20261030f"></script>
-<script src="profile-live.js?v=20261103a"></script>  <script src="rm-verified.js?v=20261031h"></script>  <script src="livemarket.js?v=20261208a"></script>
+<script src="profile-live.js?v=20261103a"></script>  <script src="rm-verified.js?v=20261031h"></script>  <script src="livemarket.js?v=20261208b"></script>
   <script src="match-alert.js?v=20261102d"></script>
   <script src="notif-badge.js?v=20261030f"></script>
   <script src="pull-refresh.js?v=20260915b"></script>

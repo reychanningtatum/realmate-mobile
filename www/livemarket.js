@@ -224,13 +224,13 @@ function safeText(str) {
 }
 
 // Portal auto-repost (2026-12-08, user request): every post comes back to the
-// top of the Portal every 5 days. A post counts as "reposted" at day 5, 10, 15 …
+// top of the Portal every 3 days. A post counts as "reposted" at day 3, 6, 9 …
 // after it was created; the Portal sorts by that time, so an older post jumps
 // back up. Worked out from created_at alone, so every viewer sees the same order
 // with no database change, no scheduled job and no new match alert. A completed
 // (sold) post is never reposted. The ONE source for the Portal's post time —
 // the sorts in applyFilters() and the card's time line both read it.
-const PORTAL_REPOST_DAYS = 5;
+const PORTAL_REPOST_DAYS = 3;
 function portalPostedAt(listing, now) {
     const t = new Date(listing && listing.created_at).getTime();
     if (!isFinite(t)) return 0;
@@ -3846,8 +3846,8 @@ function applyFilters() {
         });
     } catch(e) { console.warn('FMV error:', e); }
 
-    // NEWEST active first everywhere — "newest" = the post's latest 5-day repost
-    // time (portalPostedAt), so every post comes back to the top every 5 days.
+    // NEWEST active first everywhere — "newest" = the post's latest 3-day repost
+    // time (portalPostedAt), so every post comes back to the top every 3 days.
     // On the MATCHES tab, a brand-new match must be
     // the topmost match — recency is the primary sort; match score only breaks ties
     // between posts of the same age (previously it sorted by score alone, so a newer
