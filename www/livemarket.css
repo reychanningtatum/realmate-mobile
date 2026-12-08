@@ -3671,3 +3671,27 @@ html[data-theme="dark"] .lm-cat-btn.cat-wlease.selected { background: #18a94f; c
   .lc-match-btn::before { animation: none; display: none; }
   .lc-aim-btn { animation: none !important; }
 }
+
+/* Market ticker strip — current Portal theme (2026-12-08, user request): white
+   like the search bar (#e2e8f0 edge, 12px corners), the realmate-green MARKET
+   label, dark project names and green prices. Desktop: exactly the width of the
+   search row, lined up with the tabs, filters and posts. Dark mode keeps its
+   own colours (html[data-theme="dark"] rules above win on specificity). */
+.ticker-wrap {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding-left: 0;
+  box-shadow: none;
+}
+.ticker-label { background: #18a94f; color: #ffffff; }
+.ticker-item { color: #334155; border-right: 1px solid #eef2f6; }
+.ticker-item .proj  { color: #0f172a; }
+.ticker-item .unit  { color: #475569; }
+.ticker-item .price { color: #15803d; }
+.ticker-item .count { color: #64748b; }
+.ticker-separator { color: #cbd5e1; }
+.ticker-loading { color: #64748b; }
+@media (min-width: 769px) {
+  .ticker-wrap { margin-left: 48px; margin-right: 48px; }
+}
