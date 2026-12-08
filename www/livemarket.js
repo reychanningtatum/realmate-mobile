@@ -2663,6 +2663,20 @@ function formatPrice(n) {
     return '₱' + n.toFixed(0);
 }
 
+// Market ticker strip, below the search bar (user, 2026-12-08: back on). ONE rule for
+// page load (buildTicker) and every tab switch (selectSegTab): shown on the Live Market
+// tab only, while the marketTicker feature is on (featureFlags.js) and not hidden in
+// Settings (rm_hide_ticker).
+function syncTickerVisibility() {
+    const ticker = document.getElementById('tickerWrap');
+    let hiddenBySetting = false;
+    try { hiddenBySetting = localStorage.getItem('rm_hide_ticker') === '1'; } catch (e) {}
+    const showTicker = (activeSegTab === 'FEED' || activeSegTab === 'MARKET') && !hiddenBySetting &&
+        (typeof isFeatureEnabled === 'function' ? isFeatureEnabled('marketTicker') : false);
+    if (ticker) ticker.style.display = showTicker ? '' : 'none';
+    document.querySelector('.listings-grid')?.classList.toggle('no-ticker', !showTicker);
+}
+
 function buildTicker(listings) {
     const items = buildMarketPrices(listings);
     window._marketPrices = items;
@@ -2672,6 +2686,7 @@ function buildTicker(listings) {
     if (!items.length) {
         el.innerHTML = `<span class="ticker-loading">No market data yet — post listings to build the price index</span>`;
         el.style.animation = 'none';
+        syncTickerVisibility();
         return;
     }
 
@@ -2681,9 +2696,9 @@ function buildTicker(listings) {
             const spread = item.count > 1 && item.max > item.min
                 ? `<span class="count">${formatPrice(item.min)} – ${formatPrice(item.max)}</span>`
                 : '';
-            const key = encodeURIComponent(`${item.proj}||${item.unit}||${item.segment}`);
+            // Display only for now (user, 2026-12-08): no link on the prices.
             return `
-                <div class="ticker-item" onclick="location.href='market-summary.html?key=${key}'" style="cursor:pointer;">
+                <div class="ticker-item">
                     <span class="proj">${item.proj.toUpperCase()}${item.segLabel ? `<span style="font-size:9px;color:#64748b;font-weight:600;margin-left:4px;">${item.segLabel.toUpperCase()}</span>` : ''}</span>
                     <span class="unit">${item.unit}</span>
                     <span class="price">${formatPrice(item.avg)}</span>
@@ -2700,6 +2715,7 @@ function buildTicker(listings) {
     // Adjust speed based on content length (more items = faster)
     const duration = Math.max(20, items.length * 8);
     el.style.animationDuration = duration + 's';
+    syncTickerVisibility();
 }
 
 // ── State ─────────────────────────────────────────
@@ -2741,10 +2757,7 @@ function selectSegTab(btn) {
     portfolioFilters.style.display = activeSegTab === 'PORTFOLIO' ? 'flex' : 'none';
     if (aiFilters) aiFilters.style.display = activeSegTab === 'AI_ENGINE' ? 'flex' : 'none';
 
-    const ticker = document.getElementById('tickerWrap');
-    const showTicker = (activeSegTab === 'FEED' || activeSegTab === 'MARKET') && (typeof isFeatureEnabled === 'function' ? isFeatureEnabled('marketTicker') : false);
-    if (ticker) ticker.style.display = showTicker ? '' : 'none';
-    document.querySelector('.listings-grid')?.classList.toggle('no-ticker', !showTicker);
+    syncTickerVisibility();
 
     if (activeSegTab === 'FEED') {
         feedPane.style.display = '';

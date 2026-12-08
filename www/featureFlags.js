@@ -52,11 +52,11 @@
       selectors: ['.seg-tab[data-seg="FEED"]']
     },
     marketTicker: {
-      enabled: false,
+      enabled: true,   // back on (user, 2026-12-08): below the Portal search bar
       version: 'v2',
       label: 'Market Price Ticker',
-      notes: 'Scrolling ticker strip on the Portal page. Also gated in livemarket.js via isFeatureEnabled("marketTicker").',
-      selectors: ['#tickerWrap']
+      notes: 'Scrolling ticker strip on the Portal page, below the search bar. Shown/hidden ONLY by livemarket.js syncTickerVisibility() (Live Market tab only) — no selector here, so this walker never reveals it on another tab.',
+      selectors: []
     }
   };
 
