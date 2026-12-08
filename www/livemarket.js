@@ -2702,22 +2702,20 @@ function buildTicker(listings) {
         return;
     }
 
-    // Build ticker HTML (doubled for seamless loop)
+    // Build ticker HTML (doubled for seamless loop). Two-line quotes (2026-12-09, user
+    // picked B3): project + unit type on top, the average asking price below with the
+    // price range when there is more than one post. Names and units come from member
+    // posts, so they are escaped. Display only: no link on the prices.
     function renderItems() {
         return items.map(item => {
-            const spread = item.count > 1 && item.max > item.min
-                ? `<span class="count">${formatPrice(item.min)} – ${formatPrice(item.max)}</span>`
+            const range = item.count > 1 && item.max > item.min
+                ? `<span class="tq-range">${formatPrice(item.min)}–${formatPrice(item.max)}</span>`
                 : '';
-            // Display only for now (user, 2026-12-08): no link on the prices.
-            return `
-                <div class="ticker-item">
-                    <span class="proj">${item.proj.toUpperCase()}${item.segLabel ? `<span style="font-size:9px;color:#64748b;font-weight:600;margin-left:4px;">${item.segLabel.toUpperCase()}</span>` : ''}</span>
-                    <span class="unit">${item.unit}</span>
-                    <span class="price">${formatPrice(item.avg)}</span>
-                    ${spread}
-                </div>
-                <span class="ticker-separator">·</span>
-            `;
+            const seg = item.segLabel ? `<span class="tq-seg">${escapeHtmlSafe(item.segLabel.trim().toUpperCase())}</span>` : '';
+            return `<div class="ticker-item">`
+                + `<span class="tq-top"><span class="proj">${escapeHtmlSafe(item.proj.toUpperCase())}</span><span class="unit">· ${escapeHtmlSafe(item.unit)}</span>${seg}</span>`
+                + `<span class="tq-bot"><span class="price">${formatPrice(item.avg)}</span>${range}</span>`
+                + `</div>`;
         }).join('');
     }
 
