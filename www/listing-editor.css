@@ -45,7 +45,7 @@
   color: #9ca3af; font-size: 13px; transition: all 0.15s;
 }
 .lm-modal-close:hover { background: #f3f4f6; color: #374151; }
-.lm-modal-body { padding: 18px 22px; overflow-y: auto; flex: 1; }
+.lm-modal-body { padding: 18px 22px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
 .lm-field-label { display: block; font-size: 13px; font-weight: 700; color: #111827; margin: 0 0 8px 2px; }
 .lm-field-label + .lm-textarea { margin-top: 0; }
 html[data-theme="dark"] .lm-field-label { color: #e2e8f0; }

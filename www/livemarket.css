@@ -162,7 +162,12 @@ body:has(#matchView[style*="display: block"]) .portal-search-fab { display: none
   will-change: transform;
 }
 
-.ticker-content:hover { animation-play-state: paused; }
+/* Pause on hover only with a real mouse (2026-12-09): on phones a tap leaves :hover
+   stuck on the strip, which froze the ticker — still frozen after going Home and
+   back to the Portal. */
+@media (hover: hover) and (pointer: fine) {
+  .ticker-content:hover { animation-play-state: paused; }
+}
 
 @keyframes tickerScroll {
   0%   { transform: translate3d(0, 0, 0); }
@@ -2212,7 +2217,7 @@ html[data-theme="dark"] .mate-status-received { border-color: #22c55e; color: #8
 }
 .lm-modal-close:hover { background: #f3f4f6; color: #374151; }
 
-.lm-modal-body { padding: 18px 22px; overflow-y: auto; flex: 1; }
+.lm-modal-body { padding: 18px 22px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
 .lm-field-label { display: block; font-size: 13px; font-weight: 700; color: #111827; margin: 0 0 8px 2px; }
 .lm-field-label + .lm-textarea { margin-top: 0; }
 html[data-theme="dark"] .lm-field-label { color: #e2e8f0; }

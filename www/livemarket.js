@@ -650,28 +650,40 @@ async function togglePin(listingId, btn) {
 // can't move out from under it. overflow:hidden stops wheel/programmatic scroll;
 // the non-passive touchmove blocker stops iOS touch/momentum scroll (except
 // inside the menu itself, in case it ever needs to scroll). Restored on close.
-let _lcScrollLocked = false;
-function _lcBlockTouch(ev) {
-    if (ev.target && ev.target.closest && ev.target.closest('.lc-menu')) return;
+// ONE page-scroll lock for everything that covers the page (2026-12-09: shared by
+// the post menu sheet, Post a Listing / Edit Post and Edit Profile — user: "the back
+// should not be scrollable"). Each open cover registers the area INSIDE it that may
+// still scroll; every other scroll gesture is cancelled.
+// Prevent scrolling by cancelling the scroll GESTURES, not by toggling
+// overflow:hidden on <html>/<body>. Toggling overflow on a scrolled page
+// reflows the sticky top bar, nudging it down when the sheet opens on the
+// topmost post. Blocking touchmove (mobile) + wheel (desktop) locks the page
+// without any layout change.
+const _rmScrollLocks = {};   // cover name → selector of the area inside it that may scroll
+function _rmBlockPageScroll(ev) {
+    const t = ev.target;
+    if (t && t.closest) {
+        for (const k in _rmScrollLocks) if (t.closest(_rmScrollLocks[k])) return;
+    }
     if (ev.cancelable) ev.preventDefault();
 }
-function _lcLockScroll() {
-    if (_lcScrollLocked) return;
-    _lcScrollLocked = true;
-    // Prevent scrolling by cancelling the scroll GESTURES, not by toggling
-    // overflow:hidden on <html>/<body>. Toggling overflow on a scrolled page
-    // reflows the sticky top bar, nudging it down when the sheet opens on the
-    // topmost post. Blocking touchmove (mobile) + wheel (desktop) locks the page
-    // without any layout change. Scrolling inside the menu itself is still allowed.
-    document.addEventListener('touchmove', _lcBlockTouch, { passive: false });
-    document.addEventListener('wheel', _lcBlockTouch, { passive: false });
+function rmLockPageScroll(name, allowSelector) {
+    const first = !Object.keys(_rmScrollLocks).length;
+    _rmScrollLocks[name] = allowSelector;
+    if (!first) return;
+    document.addEventListener('touchmove', _rmBlockPageScroll, { passive: false });
+    document.addEventListener('wheel', _rmBlockPageScroll, { passive: false });
 }
-function _lcUnlockScroll() {
-    if (!_lcScrollLocked) return;
-    _lcScrollLocked = false;
-    document.removeEventListener('touchmove', _lcBlockTouch, { passive: false });
-    document.removeEventListener('wheel', _lcBlockTouch, { passive: false });
+function rmUnlockPageScroll(name) {
+    if (!(name in _rmScrollLocks)) return;
+    delete _rmScrollLocks[name];
+    if (Object.keys(_rmScrollLocks).length) return;
+    document.removeEventListener('touchmove', _rmBlockPageScroll, { passive: false });
+    document.removeEventListener('wheel', _rmBlockPageScroll, { passive: false });
 }
+// The post menu sheet: scrolling inside the menu itself is still allowed.
+function _lcLockScroll() { rmLockPageScroll('lcMenu', '.lc-menu'); }
+function _lcUnlockScroll() { rmUnlockPageScroll('lcMenu'); }
 
 // ── Post 3-dot menu → Facebook-style BOTTOM SHEET ────────────────────────
 // The kebab menu opens as a full-width sheet that slides up from the bottom over
@@ -5148,6 +5160,7 @@ let lmUserDirectory   = null;            // cached [{id, full_name, avatar_url}]
 
 function openPostModal() {
     document.getElementById('postModalOverlay').classList.add('open');
+    rmLockPageScroll('postModal', '#postModalOverlay .lm-modal-body');   // the page behind stays still
     document.getElementById('lmPostText').focus();
     prefetchVisUsers();
 }
@@ -5358,6 +5371,7 @@ function closePostModal(e) {
     if (e && e.type === 'click' &&
         (e.target !== document.getElementById('postModalOverlay') || !_lmBackdropDown)) return;
     document.getElementById('postModalOverlay').classList.remove('open');
+    rmUnlockPageScroll('postModal');
     resetPostModal();
 }
 

@@ -1026,6 +1026,7 @@ html[data-theme="dark"] .btn-follow-accept { background: #16a34a; border-color: 
     flex: 1;
     min-height: 0; /* required for a flex child to actually be allowed to scroll instead of overflowing its parent */
     overflow-y: auto;
+    overscroll-behavior: contain;   /* reaching the end never scrolls the page behind (2026-12-09) */
     padding: 24px 40px 40px;
 }
 html[data-theme="dark"] .modal-header-fixed { background: #1e293b; border-bottom-color: #334155; }

@@ -2636,6 +2636,7 @@ function openEditModal() {
     renderLanguageChips();
     document.getElementById("editLanguages").value = "";
     document.getElementById("editModal").style.display = "flex";
+    if (typeof rmLockPageScroll === 'function') rmLockPageScroll('editProfile', '#editModal .modal-scroll-body');   // the page behind stays still
     gvRefresh();
     _loadEditPhone();
     _syncPrcLabel();
@@ -2801,6 +2802,7 @@ async function gvSubmit() {
 
 function closeEditModal() {
     document.getElementById("editModal").style.display = "none";
+    if (typeof rmUnlockPageScroll === 'function') rmUnlockPageScroll('editProfile');
     document.body.style.overflow = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
