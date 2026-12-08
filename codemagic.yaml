@@ -39,7 +39,7 @@ workflows:
     max_build_duration: 45          # iOS cold build (pod install + xcodebuild) is slower
     environment:
       node: 20
-      xcode: 26.4                 # unsigned simulator build; no signing, no Apple account
+      xcode: 27.2                 # unsigned simulator build; no signing, no Apple account
     # No 'triggering:' block => manual start only (no minutes until you click build).
     scripts:
       - name: Install JS dependencies (reproducible)
@@ -88,7 +88,7 @@ workflows:
       app_store_connect: Codemagic Realmate   # integration configured in the Codemagic UI
     environment:
       node: 20                      # Capacitor 7 needs Node 20+
-      xcode: 26.4                   # pinned, NOT "latest"
+      xcode: 27.2                   # pinned, NOT "latest" (27.x = iOS 27 SDK, Apple 90725)
       ios_signing:
         distribution_type: app_store          # automatic App Store / TestFlight signing
         bundle_identifier: com.realmate.app   # signs this bundle id
@@ -205,6 +205,14 @@ workflows:
           sed -i '' 's/TARGETED_DEVICE_FAMILY = 1,2;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
           echo "TARGETED_DEVICE_FAMILY after patch:"
           grep -n "TARGETED_DEVICE_FAMILY" "$PBXPROJ" || true
+      - name: Set the iOS minimum to 15.0 (Apple requires 15.0+ from April 2027)
+        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0.
+        # Apple warning 90068: from April 2027 uploads must target iOS 15.0 or later.
+        script: |
+          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
+          grep -n "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ"
+          if grep "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ" | grep -v "= 15.0;" | grep -q .; then echo "Deployment target not 15.0"; exit 1; fi
       - name: Enable Push Notifications capability (aps-environment entitlement)
         # Push config, like Info.plist above, is injected at build time because ios/
         # is regenerated each build (never hand-committed). Writes the App.entitlements
@@ -301,7 +309,7 @@ workflows:
       app_store_connect: Codemagic Realmate   # same team API key (RYT2TFV64G); works for any app in the team
     environment:
       node: 20
-      xcode: 26.4
+      xcode: 27.2
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.realmate.app.staging
@@ -398,6 +406,14 @@ workflows:
           PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
           sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2"/TARGETED_DEVICE_FAMILY = "1"/g' "$PBXPROJ"
           sed -i '' 's/TARGETED_DEVICE_FAMILY = 1,2;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
+      - name: Set the iOS minimum to 15.0 (Apple requires 15.0+ from April 2027)
+        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0.
+        # Apple warning 90068: from April 2027 uploads must target iOS 15.0 or later.
+        script: |
+          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
+          grep -n "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ"
+          if grep "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ" | grep -v "= 15.0;" | grep -q .; then echo "Deployment target not 15.0"; exit 1; fi
       - name: Enable Push Notifications capability (aps-environment entitlement)
         # REQUIRES the com.realmate.app.staging App ID to have Push Notifications enabled.
         script: |
