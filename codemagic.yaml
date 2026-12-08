@@ -56,6 +56,24 @@ workflows:
         script: |
           if [ ! -d ios ]; then npx cap add ios; fi
           npx cap sync ios
+      - name: Set the iOS minimum to 15.0 (Apple requires 15.0+ from April 2027)
+        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0 for the
+        # app AND its CocoaPods plugins. Apple warning 90068: uploads must target 15.0+
+        # from April 2027, and Xcode 27 refuses to build any target below 15.0
+        # (build #57: "supported deployment target versions is 15.0 to 27.2.x").
+        script: |
+          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
+          PODFILE=ios/App/Podfile
+          sed -i '' -E "s/^platform :ios, '[0-9.]+'/platform :ios, '15.0'/" "$PODFILE"
+          perl -0pi -e "s/^(\s*)assertDeploymentTarget\(installer\)\n/\1assertDeploymentTarget(installer)\n\1installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0 } }\n/m" "$PODFILE"
+          grep -q "IPHONEOS_DEPLOYMENT_TARGET'\] = '15.0'" "$PODFILE" || { echo "Podfile post_install not patched"; cat "$PODFILE"; exit 1; }
+          (cd ios/App && pod install)
+          for f in "$PBXPROJ" ios/App/Pods/Pods.xcodeproj/project.pbxproj; do
+            LOW=$(grep -o "IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;" "$f" | awk '{v=$3; sub(";","",v); if (v+0 < 15.0) print}')
+            if [ -n "$LOW" ]; then echo "$f still has a target below 15.0:"; echo "$LOW"; exit 1; fi
+            echo "$f: all IPHONEOS_DEPLOYMENT_TARGET >= 15.0"
+          done
       - name: Build UNSIGNED iOS simulator app (no code signing, no Apple account)
         script: |
           xcodebuild \
@@ -206,13 +224,23 @@ workflows:
           echo "TARGETED_DEVICE_FAMILY after patch:"
           grep -n "TARGETED_DEVICE_FAMILY" "$PBXPROJ" || true
       - name: Set the iOS minimum to 15.0 (Apple requires 15.0+ from April 2027)
-        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0.
-        # Apple warning 90068: from April 2027 uploads must target iOS 15.0 or later.
+        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0 for the
+        # app AND its CocoaPods plugins. Apple warning 90068: uploads must target 15.0+
+        # from April 2027, and Xcode 27 refuses to build any target below 15.0
+        # (build #57: "supported deployment target versions is 15.0 to 27.2.x").
         script: |
           PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
           sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
-          grep -n "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ"
-          if grep "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ" | grep -v "= 15.0;" | grep -q .; then echo "Deployment target not 15.0"; exit 1; fi
+          PODFILE=ios/App/Podfile
+          sed -i '' -E "s/^platform :ios, '[0-9.]+'/platform :ios, '15.0'/" "$PODFILE"
+          perl -0pi -e "s/^(\s*)assertDeploymentTarget\(installer\)\n/\1assertDeploymentTarget(installer)\n\1installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0 } }\n/m" "$PODFILE"
+          grep -q "IPHONEOS_DEPLOYMENT_TARGET'\] = '15.0'" "$PODFILE" || { echo "Podfile post_install not patched"; cat "$PODFILE"; exit 1; }
+          (cd ios/App && pod install)
+          for f in "$PBXPROJ" ios/App/Pods/Pods.xcodeproj/project.pbxproj; do
+            LOW=$(grep -o "IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;" "$f" | awk '{v=$3; sub(";","",v); if (v+0 < 15.0) print}')
+            if [ -n "$LOW" ]; then echo "$f still has a target below 15.0:"; echo "$LOW"; exit 1; fi
+            echo "$f: all IPHONEOS_DEPLOYMENT_TARGET >= 15.0"
+          done
       - name: Enable Push Notifications capability (aps-environment entitlement)
         # Push config, like Info.plist above, is injected at build time because ios/
         # is regenerated each build (never hand-committed). Writes the App.entitlements
@@ -407,13 +435,23 @@ workflows:
           sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2"/TARGETED_DEVICE_FAMILY = "1"/g' "$PBXPROJ"
           sed -i '' 's/TARGETED_DEVICE_FAMILY = 1,2;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
       - name: Set the iOS minimum to 15.0 (Apple requires 15.0+ from April 2027)
-        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0.
-        # Apple warning 90068: from April 2027 uploads must target iOS 15.0 or later.
+        # `cap add ios` (Capacitor 7) generates IPHONEOS_DEPLOYMENT_TARGET = 14.0 for the
+        # app AND its CocoaPods plugins. Apple warning 90068: uploads must target 15.0+
+        # from April 2027, and Xcode 27 refuses to build any target below 15.0
+        # (build #57: "supported deployment target versions is 15.0 to 27.2.x").
         script: |
           PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
           sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' "$PBXPROJ"
-          grep -n "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ"
-          if grep "IPHONEOS_DEPLOYMENT_TARGET" "$PBXPROJ" | grep -v "= 15.0;" | grep -q .; then echo "Deployment target not 15.0"; exit 1; fi
+          PODFILE=ios/App/Podfile
+          sed -i '' -E "s/^platform :ios, '[0-9.]+'/platform :ios, '15.0'/" "$PODFILE"
+          perl -0pi -e "s/^(\s*)assertDeploymentTarget\(installer\)\n/\1assertDeploymentTarget(installer)\n\1installer.pods_project.targets.each { |t| t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0 } }\n/m" "$PODFILE"
+          grep -q "IPHONEOS_DEPLOYMENT_TARGET'\] = '15.0'" "$PODFILE" || { echo "Podfile post_install not patched"; cat "$PODFILE"; exit 1; }
+          (cd ios/App && pod install)
+          for f in "$PBXPROJ" ios/App/Pods/Pods.xcodeproj/project.pbxproj; do
+            LOW=$(grep -o "IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;" "$f" | awk '{v=$3; sub(";","",v); if (v+0 < 15.0) print}')
+            if [ -n "$LOW" ]; then echo "$f still has a target below 15.0:"; echo "$LOW"; exit 1; fi
+            echo "$f: all IPHONEOS_DEPLOYMENT_TARGET >= 15.0"
+          done
       - name: Enable Push Notifications capability (aps-environment entitlement)
         # REQUIRES the com.realmate.app.staging App ID to have Push Notifications enabled.
         script: |
