@@ -12,7 +12,7 @@
   <script src="native-auth.js?v=20261019e"></script>
   <script src="vendor/supabase-js.min.js?v=2.112.3"></script>
 <script src="auth-guard.js?v=20261102b"></script>
-  <link rel="stylesheet" href="livemarket.css?v=20261209e">
+  <link rel="stylesheet" href="livemarket.css?v=20261209f">
   <link rel="stylesheet" href="mobile-back.css">
   <link rel="stylesheet" href="block-report.css?v=20261001b">
   <!-- Account/seller options sheet — tapping a Portal post's user (avatar/name)
@@ -122,7 +122,7 @@ html.rm-inmatch .rm-ptr{display:none!important}</style>
       </div>
       <!-- (Location filter removed 2026-12-08, user request — search still finds places.) -->
       <!-- 4. Search -->
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; padding:0 6px;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap; padding:0;">
         <div class="search-wrap" style="flex:1; min-width:160px; position:relative;">
           <i class="fas fa-search"></i>
           <input type="text" id="searchInput" placeholder="Search listings, agents, locations…" autocomplete="off" oninput="onSearchInput()" onfocus="onSearchInput()" onblur="onPortalSearchBlur()" onkeydown="if(event.key==='Enter'){event.preventDefault();executeSearch();}">

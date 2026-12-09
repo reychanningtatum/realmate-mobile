@@ -3709,6 +3709,12 @@ html[data-theme="dark"] .lm-cat-btn.cat-wlease.selected { background: #18a94f; c
 .tq-range { color: #6b7280; font-size: 11px; font-weight: 600; }
 .ticker-separator { display: none; }
 .ticker-loading { color: #9ca3af; }
+/* One row width for the chips box, the search bar + Post button and this strip
+   (user, 2026-12-09): the strip's side margins = the filter bar's side padding —
+   48px on desktop, 14px on phones/tablets (≤768px). */
 @media (min-width: 769px) {
   .ticker-wrap { margin-left: 48px; margin-right: 48px; }
+}
+@media (max-width: 768px) {
+  .ticker-wrap { margin-left: 14px; margin-right: 14px; }
 }
