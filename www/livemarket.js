@@ -4922,8 +4922,14 @@ async function init() {
 
     // Load the ledger. Wrapped so a load/render error can't bubble out and leave
     // the tab half-applied; the tab was already restored above regardless.
-    try { await loadLedger(); }
-    catch (e) { console.warn('[Portal] loadLedger failed:', e); }
+    // Only on a page that HAS the Portal list: Profile (dashboard.html) loads this
+    // script for its listing cards but has no #listingsGrid, so the loader stopped
+    // on its first line there and logged "loadLedger failed" on every Profile load
+    // (2026-12-09). Skipping it keeps Profile exactly as it was, without the error.
+    if (document.getElementById('listingsGrid')) {
+        try { await loadLedger(); }
+        catch (e) { console.warn('[Portal] loadLedger failed:', e); }
+    }
 
     // Live "Offers Received": push new offers to the count/badge (and any open
     // Offers sheet) in real time, no refresh. Counts were just preloaded by
