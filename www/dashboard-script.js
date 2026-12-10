@@ -96,184 +96,6 @@ async function rmbrBlockProfile() {
     if (ok) location.href = 'home-dashboard.html';
 }
 
-// Shown in place of Posts/Listings on a non-Realmate's profile, and (via
-// listing-detail.html, which loads this same file) in place of a listing's
-// full content. Reuses the existing handleAddMate button (mates.js) rather
-// than a separate request flow.
-function _realmateGateHtml(userName, kind) {
-    const safeName = (userName || 'this user').replace(/'/g, "\\'");
-    const state = _viewMateState?.status || 'none';
-    const dir   = _viewMateState?.dir || null;
-
-    // A request the current user already sent → a clear pending state, NOT another
-    // "Add as Realmate" button. Matches the top button's "Request Sent".
-    if (state === 'pending' && dir === 'sent') {
-        return `
-        <div class="profile-gate-card" data-gate-kind="${kind}">
-            <div class="profile-gate-icon"><i class="fas fa-clock"></i></div>
-            <div class="profile-gate-title">Request already sent</div>
-            <div class="profile-gate-sub">You've sent a realmate request to this user. You'll be notified once they accept — or tap below to withdraw it.</div>
-            <button class="btn-mate-profile mate-status-pending mate-cancelable" onclick="handleGateCancelMate(this, '${safeName}')">
-                <i class="fas fa-clock"></i> Request Sent
-            </button>
-        </div>`;
-    }
-
-    // A request THEY sent to us → offer to accept it, so the profile reflects the
-    // real (incoming) status rather than a plain "add" prompt.
-    if (state === 'pending' && dir === 'incoming') {
-        return `
-        <div class="profile-gate-card" data-gate-kind="${kind}">
-            <div class="profile-gate-icon"><i class="fas fa-user-clock"></i></div>
-            <div class="profile-gate-title">${safeName} wants to be your realmate</div>
-            <div class="profile-gate-sub">Accept their request to connect and unlock their listings.</div>
-            <button class="btn-mate-profile mate-status-received" onclick="handleGateAcceptMate(this, '${safeName}')">
-                <i class="fas fa-check"></i> Accept Request
-            </button>
-        </div>`;
-    }
-
-    // Profile (no request yet): just the message — the realmate button sits in
-    // the action row right above, so no second Add button here. About is no
-    // longer gated with a card: a hidden marker keeps the "restore About once
-    // you become realmates" path working.
-    if (kind === 'about') return `<div class="profile-gate-card" data-gate-kind="about" style="display:none"></div>`;
-    if (kind !== 'listing') {
-        return `
-        <div class="profile-gate-card" data-gate-kind="${kind}">
-            <div class="profile-gate-icon"><i class="fas fa-lock"></i></div>
-            <div class="profile-gate-title">Become realmates to view listings.</div>
-        </div>`;
-    }
-
-    // Listing detail (no realmate button on that page) keeps the Add action,
-    // wired so a successful send flips every gate on the page to pending.
-    const copy = kind === 'listing'
-        ? { title: 'Become realmates to view this listing.', sub: 'Add this user as a realmate to access their property listings.' }
-        : { title: 'Become realmates to view listings and about.', sub: 'Add this user as a realmate to access their listings and about.' };
-    return `
-        <div class="profile-gate-card" data-gate-kind="${kind}">
-            <div class="profile-gate-icon"><i class="fas fa-lock"></i></div>
-            <div class="profile-gate-title">${copy.title}</div>
-            <div class="profile-gate-sub">${copy.sub}</div>
-            <button class="btn-mate-profile" onclick="handleGateAddMate(this, '${safeName}')">
-                <i class="fas fa-user-plus"></i> Add as realmate
-            </button>
-        </div>`;
-}
-
-// Re-render every gate card on the page from the current _viewMateState. Called
-// after a request is sent/accepted so the whole profile stays consistent without
-// a full reload. Each card carries its kind in data-gate-kind.
-function _refreshRealmateGates() {
-    document.querySelectorAll('.profile-gate-card').forEach(card => {
-        const kind = card.getAttribute('data-gate-kind') || 'posts-listings';
-        card.outerHTML = _realmateGateHtml(user.name, kind);
-    });
-}
-
-// Gate "Add as Realmate": send the request, then flip _viewMateState and every
-// gate + the top mate button so the entire profile reflects the new status.
-async function handleGateAddMate(btn, userName) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    const card = btn.closest('.profile-gate-card');
-    const userImg = document.getElementById('profileImage')?.src || '';
-    // Pass the viewed profile's exact account id (namesake-proof) so the request
-    // + its notification target this specific account, not a same-named one.
-    const result = (typeof sendMateRequest === 'function')
-        ? await sendMateRequest(userName, userImg, (typeof _viewUserId !== 'undefined' ? _viewUserId : undefined) || undefined)
-        : { success: false, error: 'unavailable' };
-
-    if (result.success && result.accepted) {
-        // They had already requested us → this became an accept. Now Realmates:
-        // re-run loadProfile (NOT a full page reload) so the unlocked posts/
-        // listings/About render in place — no refresh. (sendMateRequest already
-        // fired the sync bus, which is why other tabs/surfaces also update.)
-        _viewMateState = { status: 'accepted', dir: null };
-        if (typeof loadProfile === 'function') loadProfile();
-        return;
-    }
-    if (result.success) {
-        _viewMateState = { status: 'pending', dir: 'sent' };
-        _syncTopMateButton();
-        _refreshRealmateGates();
-        return;
-    }
-    // Failed — restore the Add button so the user can retry.
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-user-plus"></i> Add as realmate';
-    console.error('Realmate request failed:', result.error);
-    if (card) (window.showToast || alert)('Could not send realmate request: ' + (result.error || 'Unknown error'), 'error');
-}
-
-// Gate "Accept Request": accept the incoming request, then re-run loadProfile
-// (NOT a full page reload) so the now-unlocked posts/listings/About render in
-// place — no refresh. acceptMateRequest already fired the sync bus for the rest
-// of the app (other tabs, notifications, My Realmates).
-async function handleGateAcceptMate(btn, userName) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    const result = (typeof acceptMateRequest === 'function')
-        ? await acceptMateRequest(userName)
-        : { success: false };
-    if (result.success) {
-        _viewMateState = { status: 'accepted', dir: null };
-        if (typeof loadProfile === 'function') loadProfile();
-        return;
-    }
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-check"></i> Accept Request';
-}
-
-// Gate "Request Sent" → withdraw the pending realmate request I sent. Confirms,
-// then flips the whole profile back to "Add as realmate" in place. This is what
-// makes a sent realmate request cancelable (so a pair can never be stuck with
-// both sides showing "Request Sent" and no way out).
-async function handleGateCancelMate(btn, userName) {
-    const ok = (typeof showConfirmDialog === 'function')
-        ? await showConfirmDialog({
-            title: 'Cancel realmate request?',
-            message: `Withdraw your pending realmate request to ${userName}? It will be removed from their notifications.`,
-            confirmText: 'Withdraw',
-            cancelText: 'Keep'
-          })
-        : confirm(`Withdraw your pending realmate request to ${userName}?`);
-    if (!ok) return;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    const result = (typeof cancelMateRequest === 'function')
-        ? await cancelMateRequest(userName)
-        : { success: false, error: 'unavailable' };
-    if (result && result.success) {
-        _viewMateState = { status: 'none', dir: null };
-        _syncTopMateButton();
-        _refreshRealmateGates();
-    } else {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-clock"></i> Request Sent';
-        (window.showToast || alert)('Could not cancel request: ' + ((result && result.error) || 'Unknown error'), 'error');
-    }
-}
-
-// Keep the top-of-profile mate button in sync with _viewMateState after an in-page
-// status change (e.g. sending a request from a gate).
-function _syncTopMateButton() {
-    const el = document.getElementById('profileMateBtn');
-    if (!el) return;
-    const safeName = (user.name || 'this user').replace(/'/g, "\\'");
-    const s = _viewMateState?.status, d = _viewMateState?.dir;
-    if (s === 'accepted') {
-        el.innerHTML = `<button class="btn-mate-profile mate-status-mates" onclick="handleRemoveMate(this,'${safeName}')"><i class="fas fa-user-group"></i> realmates</button>`;
-    } else if (s === 'pending' && d === 'sent') {
-        el.innerHTML = `<button class="btn-mate-profile mate-status-pending mate-cancelable" onclick="handleGateCancelMate(this, '${safeName}')"><i class="fas fa-clock"></i> Request Sent</button>`;
-    } else if (s === 'pending' && d === 'incoming') {
-        el.innerHTML = `<button class="btn-mate-profile mate-status-received" onclick="handleGateAcceptMate(this, '${safeName}')"><i class="fas fa-check"></i> Accept Request</button>`;
-    } else {
-        el.innerHTML = `<button class="btn-mate-profile" onclick="handleGateAddMate(this, '${safeName}')"><i class="fas fa-user-plus"></i> Add as realmate</button>`;
-    }
-}
-
 // Navigate into a user's chat. When embedded in the app shell (Feed → a user's
 // profile → Message), go through the shell's rmOpen so it ALSO activates the Chat
 // bottom-nav tab and shows the Chat frame — a bare location.href only navigates the
@@ -291,8 +113,8 @@ function _rmGoChat() {
 
 // ── Contact (another member's profile) ─────────────────────────────────────
 // Call / WhatsApp / Viber with the member's phone number (profiles.phone_number,
-// the optional number from sign-up). Numbers are shared between realmates only
-// — the same tier as listings. WhatsApp (wa.me) and Viber (viber://chat) open a
+// the optional number from sign-up). Shown to every signed-in member (2026-12-11,
+// realmates removed — user). WhatsApp (wa.me) and Viber (viber://chat) open a
 // chat with the number; neither offers a public link that starts a call, so a
 // call is placed from that chat. tel: dials directly.
 // If the VIEWER's push notifications are off (or they're on the website, which
@@ -432,13 +254,7 @@ function _renderContactPhoneForm(myId, seq) {
 
 function _renderContactOptions(name, phone) {
     const body = document.getElementById('contactBody');
-    const isMate = !!(_viewMateState && _viewMateState.status === 'accepted');
     const n = _contactEsc(name);
-    if (!isMate) {
-        body.innerHTML = '<p class="contact-text">Phone numbers are shared only between realmates. Add <b>' + n + '</b> as a realmate to contact them, or send a message.</p>' +
-            '<button type="button" class="contact-save" onclick="closeProfileContact(); goToChat(_viewUserId, user.name)"><i class="fas fa-comment-dots"></i> Message</button>';
-        return;
-    }
     if (!_rmValidPhone(phone)) {
         body.innerHTML = '<p class="contact-text"><b>' + n + '</b> hasn’t added a phone number yet. Send them a message instead.</p>' +
             '<button type="button" class="contact-save" onclick="closeProfileContact(); goToChat(_viewUserId, user.name)"><i class="fas fa-comment-dots"></i> Message</button>';
@@ -899,8 +715,7 @@ function _deepLinkToListings() {
     if (params.get('view') !== 'listings') return;
 
     const card = document.querySelector('.listings-card');
-    // Realmates-only listings on another member's profile are hidden entirely —
-    // just leave the visitor at the top of the profile.
+    // A hidden listings card (no access) — just leave the visitor at the top.
     // The tab was already selected up front (see _initProfileTabState); this only
     // re-asserts it, and never overrides a different tab the visitor picked while
     // the profile was still loading.
@@ -1459,38 +1274,6 @@ function updateUI() {
 const _viewUserId = new URLSearchParams(window.location.search).get('user_id');
 const _isViewingOther = !!_viewUserId;
 
-// Pristine About-card markup, captured at load BEFORE any gating replaces it, so
-// the card can be RESTORED (not left stuck on the gate) the instant access is
-// granted — e.g. becoming realmates unlocks About in real time, no page refresh.
-// dashboard-script.js loads after the About card in the body, so it exists here.
-const _aboutCardTemplate = (function () {
-    var c = document.querySelector('.about-card');
-    return c ? c.innerHTML : null;
-})();
-
-// The current Realmate-request relationship with the profile being viewed, resolved
-// once when the mate button renders and reused by every gated section so the whole
-// profile reflects the SAME status. Shape: { status:'none'|'pending'|'accepted',
-// dir:'sent'|'incoming'|null }. Null until resolved → treated as 'none' (fail-open
-// to the Add action).
-let _viewMateState = null;
-
-// #5: when a Realmate is removed (here or in another shell tab), if we're viewing
-// THAT ex-Realmate's profile, re-run loadProfile so listings/About re-gate
-// to the new non-Realmate access — no manual refresh.
-function _onMateRemovedRegate(name) {
-    try {
-        if (name && _isViewingOther && typeof user !== 'undefined' && user && user.name === name
-            && typeof loadProfile === 'function') {
-            loadProfile();
-        }
-    } catch (e) {}
-}
-window.addEventListener('rm:mate_removed', function (e) { _onMateRemovedRegate(e.detail && e.detail.name); });
-window.addEventListener('storage', function (e) {
-    if (e.key === 'rm_mate_removed' && e.newValue) { try { _onMateRemovedRegate(JSON.parse(e.newValue).name); } catch (_) {} }
-});
-
 // Profile picture changed elsewhere — this same document's realtime handler
 // (rm-avatar-changed CustomEvent) or another app-shell iframe (rm_avatar_changed
 // storage event). Sync THIS page's module `user` from the updated cache and
@@ -1846,54 +1629,7 @@ async function _loadProfileRun() {
 
     updateUI();
 
-    // Recent Listings is Realmates-only when viewing someone else's profile;
-    // defaults to false (hidden) for that case unless proven otherwise below,
-    // so a failed/partial lookup fails closed rather than leaking listings.
-    let viewerIsRealmate = !effectivelyViewingOther;
-
-    // Render Add as Mate / Realmates button when viewing another user
     if (effectivelyViewingOther) {
-        const mateBtnEl = document.getElementById('profileMateBtn');
-        if (mateBtnEl && _supabase) {
-            try {
-                const { data: authData } = await _supabase.auth.getUser();
-                const myId = authData?.user?.id;
-                const myName = JSON.parse(localStorage.getItem('user'))?.name || '';
-                // Check by user_id first, fall back to name-based lookup
-                let { data: mateRows } = await _supabase
-                    .from('mates')
-                    .select('status, requester_id, recipient_id')
-                    .or(`and(requester_id.eq.${myId},recipient_id.eq.${_viewUserId}),and(requester_id.eq.${_viewUserId},recipient_id.eq.${myId})`);
-                if (!mateRows?.length && user.name) {
-                    const res = await _supabase
-                        .from('mates')
-                        .select('status, requester_id, recipient_id, requester_name, recipient_name')
-                        .or(`and(requester_name.eq.${myName},recipient_name.eq.${user.name}),and(requester_name.eq.${user.name},recipient_name.eq.${myName})`);
-                    mateRows = res.data;
-                }
-                // Resolve the shared request state, preferring — in order —
-                // already Realmates > an INCOMING request I can Accept > my own
-                // SENT request. Fetching ALL rows (not .limit(1)) and putting the
-                // incoming one first guarantees a mutual/received request is never
-                // a dead-end "Request Sent" with no Accept option: whoever is the
-                // recipient always gets an Accept path, so the pair can never both
-                // be stuck on "Request Sent".
-                const _mrows = mateRows || [];
-                const _mAccepted = _mrows.some(r => r.status === 'accepted');
-                const _mIncoming = _mrows.some(r => r.status === 'pending' && r.requester_id === _viewUserId);
-                const _mSent     = _mrows.some(r => r.status === 'pending' && r.requester_id === myId);
-                viewerIsRealmate = _mAccepted;
-                if (_mAccepted)      _viewMateState = { status: 'accepted', dir: null };
-                else if (_mIncoming) _viewMateState = { status: 'pending', dir: 'incoming' };
-                else if (_mSent)     _viewMateState = { status: 'pending', dir: 'sent' };
-                else                 _viewMateState = { status: 'none', dir: null };
-                // Single source of truth for the top button — same _viewMateState
-                // the gated sections read, so the whole profile stays consistent.
-                _syncTopMateButton();
-            } catch(e) {
-                console.warn('[mateBtn]', e.message);
-            }
-        }
         const contactBtn = document.getElementById('profileContactBtn');
         if (contactBtn) contactBtn.style.display = 'inline-flex';
         // Another member's profile: Share is the round button beside Contact (with
@@ -1922,24 +1658,13 @@ async function _loadProfileRun() {
     if (_actCol) _actCol.classList.toggle('profile-actions-own', !effectivelyViewingOther);
     const targetId = effectivelyViewingOther ? _viewUserId : (await _supabase.auth.getUser()).data?.user?.id;
     _refreshActiveListingsCount(targetId);
-    if (targetId && typeof getMatesCount === 'function') {
-        const count = await getMatesCount(targetId);
-        const el = document.getElementById('matesCountProfile');
-        if (el) el.innerText = count;
-        const lbl = document.getElementById('matesCountProfileLabel');
-        if (lbl) lbl.textContent = Number(count) === 1 ? 'realmate' : 'realmates';
-    }
-
-    await renderRealMatesCard();
-    // Account-privacy + relationship access. A Public account shows everything;
-    // otherwise listings need a Realmate and About needs a Follower OR
-    // Realmate. Resolved once and reused for listings + About below.
-    // (Falls back to the old Realmate-only rule if privacy.js isn't present.)
+    // Access (privacy.js): listings for every signed-in member; About on a
+    // Private account only for approved followers (2026-12-11, realmates removed).
     const _acc = (effectivelyViewingOther && window.RMPriv)
         ? await RMPriv.resolve(targetId)
-        : { isSelf: true, ownerPublic: true, isFollower: true, isMate: true };
-    const _canListings = window.RMPriv ? RMPriv.can('listings', _acc) : viewerIsRealmate;
-    const _canAbout    = window.RMPriv ? RMPriv.can('about', _acc)    : viewerIsRealmate;
+        : { isSelf: true, ownerPublic: true, isFollower: true, myId: targetId };
+    const _canListings = window.RMPriv ? RMPriv.can('listings', _acc) : true;
+    const _canAbout    = window.RMPriv ? RMPriv.can('about', _acc)    : true;
     await renderRecentListings(targetId, _canListings);
 
     // Portal "View Listings" deep-link: land directly on the Listings section
@@ -1947,35 +1672,12 @@ async function _loadProfileRun() {
     _deepLinkToListings();
     _deepLinkToVerify();
 
-    // About: show the SAME locked-state gate as Listings (not just a hidden
-    // card) so a non-realmate consistently sees "Become realmates to view
-    // listings and about" across both sections (#12).
-    // The header detail line (location / years / languages / relationship) is
-    // part of the profile header, like the name and counts — it is rendered once
-    // by updateUI() from the viewed user's own profile row and is NOT touched
-    // here. This gate used to hide it after the access lookup resolved, which is
-    // why the details appeared and then vanished.
-    // About under the name: shown only to the owner and to people allowed in
-    // (follower / realmate per RMPriv). Everyone else simply doesn't see it — no
-    // gate message.
+    // About (under the name and the About card): shown only to the owner and to
+    // people allowed in. Everyone else simply doesn't see it — no gate message.
     window._rmAboutAllowed = !(effectivelyViewingOther && !_canAbout);
     _rmRenderBioPreview();
     const _aboutCard = document.querySelector('.about-card');
-    if (effectivelyViewingOther && !_canAbout) {
-        if (_aboutCard) _aboutCard.innerHTML = _realmateGateHtml(user.name, 'about');
-    } else if (_aboutCard && _aboutCard.querySelector('[data-gate-kind]') && _aboutCardTemplate) {
-        // Access is now granted (e.g. you just became realmates) but the card is
-        // still showing the gate from a PRIOR render. There's no "un-gate" for it
-        // otherwise — only a full page reload rebuilt the DOM — so RESTORE the real
-        // About markup and re-populate it, unlocking About in real time. (updateUI
-        // ran earlier while the card was still a gate, so bioDisplay didn't exist
-        // then; repopulate it here.)
-        _aboutCard.innerHTML = _aboutCardTemplate;
-        var _bioEl = document.getElementById('bioDisplay');
-        if (_bioEl) _bioEl.innerText = user.bio || '';
-        var _aboutEmptyEl = document.getElementById('aboutEmptyState');
-        if (_aboutEmptyEl) _aboutEmptyEl.style.display = (user.bio && user.bio.trim()) ? 'none' : 'block';
-    }
+    if (_aboutCard) _aboutCard.hidden = !!(effectivelyViewingOther && !_canAbout);
 }
 
 // About text below the name (#bioPreview). Hidden — with no placeholder — for a
@@ -1990,12 +1692,11 @@ function _rmRenderBioPreview() {
     else { el.innerText = ''; el.style.display = 'none'; }
 }
 
-// ── Stats List Modal (Followers / Following / Realmates) ──
-const _statsListTitles = { followers: 'Followers', following: 'Following', realmates: 'realmates' };
+// ── Stats List Modal (Followers / Following) ──
+const _statsListTitles = { followers: 'Followers', following: 'Following' };
 const _statsListEmptyTexts = {
     followers: 'No followers yet.',
-    following: 'Not following anyone yet.',
-    realmates: 'No realmates yet.'
+    following: 'Not following anyone yet.'
 };
 let _statsListData = [];
 
@@ -2038,10 +1739,6 @@ async function openStatsListModal(type) {
     let list = [];
     if (type === 'followers') list = await getFollowersList(targetId);
     else if (type === 'following') list = await getFollowingList(targetId);
-    else if (type === 'realmates') {
-        const { accepted } = await getMatesList();
-        list = accepted || [];
-    }
 
     _statsListData = list;
     document.getElementById('statsListEmptyText').innerText = _statsListEmptyTexts[type] || 'No results.';
@@ -2072,84 +1769,6 @@ function filterStatsList() {
     });
     const emptyEl = document.getElementById('statsListEmpty');
     if (emptyEl) emptyEl.style.display = (anyVisible || _statsListData.length === 0) ? 'none' : 'flex';
-}
-
-async function renderRealMatesCard() {
-    try {
-        const { accepted, pendingSent } = await getMatesList();
-
-        // Update count stat
-        const countEl = document.getElementById('matesCount');
-        if (countEl) countEl.innerText = accepted.length;
-        const countBig = document.getElementById('matesCountBig');
-        if (countBig) countBig.innerText = accepted.length;
-        const countHero = document.getElementById('matesCountHero');
-        if (countHero) countHero.innerText = accepted.length;
-
-        // Incoming requests are handled from the Notifications Hub's
-        // dedicated "ALL UNREAD REALMATE REQUESTS" section now, not here —
-        // this widget only shows existing Realmates (and, unchanged, the
-        // outgoing "Awaiting Reply" list below).
-
-        // Pending sent requests
-        const sentSection = document.getElementById('pendingSentSection');
-        const sentList    = document.getElementById('pendingSentList');
-        if (sentSection && sentList) {
-            if (pendingSent.length > 0) {
-                sentSection.style.display = 'block';
-                sentList.innerHTML = pendingSent.map(m => `
-                    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-                        <div style="width:36px; height:36px; border-radius:50%; background:var(--primary-soft); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                            <i class="fas fa-user" style="color:var(--primary); font-size:14px;"></i>
-                        </div>
-                        <div style="flex:1; min-width:0;">
-                            <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${m.name}</div>
-                            <div style="font-size:11px; color:#94a3b8;">Request sent · Pending</div>
-                        </div>
-                        <span style="background:#f1f5f9; color:#94a3b8; font-size:10px; font-weight:700; padding:3px 8px; border-radius:50px; white-space:nowrap;">
-                            <i class="fas fa-clock"></i> Pending
-                        </span>
-                    </div>`).join('');
-            } else {
-                sentSection.style.display = 'none';
-            }
-        }
-
-        // Accepted mates avatars
-        const avatarHtml = accepted.length === 0 ? '' : accepted.map(m => `
-            <div class="mate-avatar-item" onclick="location.href='dashboard.html?user_id=${m.id}'" title="${m.name}">
-                <img src="${m.img || 'images/realmate2.png'}" class="mate-avatar-img">
-                <span class="mate-avatar-name">${m.name.split(' ')[0]}</span>
-            </div>`).join('');
-
-        // Right-column avatar list (desktop)
-        const avatarList = document.getElementById('matesAvatarList');
-        const emptyMsg   = document.getElementById('matesEmptyMsg');
-        if (avatarList && emptyMsg) {
-            if (accepted.length === 0) {
-                avatarList.style.display = 'none';
-                emptyMsg.style.display = 'flex';
-            } else {
-                emptyMsg.style.display = 'none';
-                avatarList.style.display = 'flex';
-                avatarList.innerHTML = avatarHtml;
-            }
-        }
-
-        // Middle-column avatar strip (always visible, incl. mobile)
-        const avatarStrip = document.getElementById('matesAvatarStrip');
-        const avatarEmpty = document.getElementById('matesAvatarEmpty');
-        if (avatarStrip) {
-            if (accepted.length > 0) {
-                avatarStrip.style.display = 'flex';
-                avatarStrip.innerHTML = avatarHtml;
-                if (avatarEmpty) avatarEmpty.style.display = 'none';
-            } else {
-                avatarStrip.style.display = 'none';
-                if (avatarEmpty) avatarEmpty.style.display = 'inline';
-            }
-        }
-    } catch (e) { console.warn('renderRealMatesCard:', e); }
 }
 
 // On hover/focus, un-clamp a Recent Listings card's text and let the card
@@ -2243,12 +1862,10 @@ async function _renderRecentListingsRun(targetId, canView, live) {
     const card = document.querySelector('.listings-card');
     const wrap = document.getElementById('recentListingsBody');
 
-    // Recent Listings is Realmates-only on other people's profiles — shown as
-    // an explicit access-gate message with an Add as Realmate action, rather
-    // than the owner's own view, which is always allowed.
+    // Listings are visible to every signed-in member (2026-12-11, realmates
+    // removed); a viewer without access (signed out) simply doesn't see the card.
     if (!canView) {
-        if (card) card.style.display = '';
-        if (wrap) wrap.innerHTML = _realmateGateHtml(user.name, 'posts-listings');
+        if (card) card.style.display = 'none';
         return;
     }
     if (card) card.style.display = '';

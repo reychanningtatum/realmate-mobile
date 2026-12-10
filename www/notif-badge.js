@@ -1,7 +1,11 @@
 // 🔔 GLOBAL NOTIFICATION BADGE — loads on every page
 // Notification types from the retired Feed (2026-10-30). Old rows, and any an
 // older app build still creates, are never listed (notifications.js) or counted.
-window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_reply', 'mention'];
+// Retired notification types: hidden in Notifications and never counted on the bell.
+// Feed types (2026-10-30) + realmate request types (2026-12-11, realmates removed —
+// old rows stay in the database, untouched).
+window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_reply', 'mention',
+    'mate_request', 'mate_accepted', 'mate_declined'];
 (async function () {
     const SUPABASE_URL = window.RM_ENV.url;
     const SUPABASE_KEY = window.RM_ENV.anonKey;
@@ -29,21 +33,13 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
         return { idFilter, nameFilter };
     }
 
-    // Unread notifications, EXCLUDING type=mate_request (and the retired Feed
-    // types). A still-pending
-    // request is counted once via fetchPendingRequestsCount() below instead
-    // — counting it here too would double-count the exact same underlying
-    // request the moment its notification is unread. An already-resolved
-    // (accepted/declined) mate_request notification that's simply never been
-    // opened correctly contributes nothing either way: it's excluded here,
-    // and it's no longer 'pending' so fetchPendingRequestsCount() won't pick
-    // it up — matching "no longer actionable, don't count it."
+    // Unread notifications, excluding the retired types (Feed + realmate request types).
     async function fetchUnreadNonRequestCount() {
         try {
             const { idFilter, nameFilter } = _recipientFilters();
 
             const runQuery = (filter) => fetch(
-                `${SUPABASE_URL}/rest/v1/notifications?select=id&is_read=eq.false&type=not.in.(mate_request,${window.RM_RETIRED_NOTIF_TYPES.join(',')})&or=(${encodeURIComponent(filter)})`,
+                `${SUPABASE_URL}/rest/v1/notifications?select=id&is_read=eq.false&type=not.in.(${window.RM_RETIRED_NOTIF_TYPES.join(',')})&or=(${encodeURIComponent(filter)})`,
                 { headers: _authHeaders() }
             );
 
@@ -55,35 +51,6 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
             let res = await runQuery(idFilter);
             if (!res.ok) res = await runQuery(nameFilter);
 
-            const data = await res.json();
-            return Array.isArray(data) ? data.length : 0;
-        } catch {
-            return 0;
-        }
-    }
-
-    // Pending incoming Realmate requests, straight from the mates table —
-    // this is the actual source of truth for "still actionable" (same one
-    // the Notifications Hub's own Requests tab counter uses), not the
-    // notification row's is_read flag. A request that's been read but not
-    // yet accepted/declined still belongs in the badge; one that's been
-    // accepted/declined/removed — even via a surface that never touches the
-    // notification row at all, like realmates.html's Requests In tab — drops
-    // out immediately since its mates row no longer has status=pending.
-    async function fetchPendingRequestsCount() {
-        try {
-            // mates.recipient_id/recipient_name are native columns (unlike
-            // notifications.recipient_id, they were never an additive
-            // migration), so no "column might not exist" fallback is needed
-            // here — just id-or-name, same rename-safety as elsewhere.
-            const recipientFilter = user.id
-                ? `recipient_id.eq.${user.id},and(recipient_id.is.null,recipient_name.eq."${user.name}")`
-                : `recipient_name.eq."${user.name}"`;
-
-            const res = await fetch(
-                `${SUPABASE_URL}/rest/v1/mates?select=id&status=eq.pending&or=(${encodeURIComponent(recipientFilter)})`,
-                { headers: _authHeaders() }
-            );
             const data = await res.json();
             return Array.isArray(data) ? data.length : 0;
         } catch {
@@ -297,16 +264,11 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
     let _notifGen = 0;
     async function refreshNotifBadge() {
         const myGen = ++_notifGen;
-        // The badge is unread-notifications-that-aren't-a-request PLUS
-        // still-pending requests, not a single raw is_read count — see the
-        // two fetch functions above for why each half is scoped the way it
-        // is (this is what keeps a request from being counted twice).
-        const [unreadCount, pendingRequestsCount] = await Promise.all([
-            fetchUnreadNonRequestCount(),
-            fetchPendingRequestsCount()
-        ]);
+        // Unread notifications (retired types excluded — realmate request types no
+        // longer add to the bell, 2026-12-11).
+        const unreadCount = await fetchUnreadNonRequestCount();
         if (myGen !== _notifGen) return;
-        applyBadge(unreadCount + pendingRequestsCount);
+        applyBadge(unreadCount);
     }
 
     let _chatGen = 0;
@@ -408,44 +370,6 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
             .subscribe();
     } catch (e) {
         console.warn('Realtime notif subscription failed:', e);
-    }
-
-    // Realtime subscription for the mates table — accepting/declining a
-    // request (e.g. from realmates.html's Requests In tab) only ever
-    // UPDATEs (accept) or DELETEs (decline/remove) a mates row; neither
-    // touches the notifications table at all for the person who just acted,
-    // so without this the pending-requests half of the badge stayed stale
-    // until the 60s poll. INSERT is deliberately not listened for here — a
-    // brand-new pending request already arrives via its own `notifications`
-    // INSERT above.
-    try {
-        const _matesSupa = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-        // A DELETE payload's "old" row can come back with only the primary
-        // key populated, depending on the table's replica identity setting
-        // — if neither recipient field is present at all, there's no way to
-        // rule this delete out, so refresh anyway rather than silently
-        // missing it (fetchPendingRequestsCount() re-derives the correct
-        // scoped count regardless of what triggered the refresh).
-        const isMineAsRecipient = (row) => {
-            if (!row) return true;
-            if (row.recipient_id === undefined && row.recipient_name === undefined) return true;
-            const rid = row.recipient_id;
-            if (rid !== null && rid !== undefined && rid !== '') return !!user.id && String(rid) === String(user.id);
-            return row.recipient_name === user.name;
-        };
-        _matesSupa
-            .channel('notif-badge-mates')
-            .on('postgres_changes',
-                { event: 'UPDATE', schema: 'public', table: 'mates' },
-                (payload) => { if (isMineAsRecipient(payload.new)) refreshNotifBadgeDebounced(); }
-            )
-            .on('postgres_changes',
-                { event: 'DELETE', schema: 'public', table: 'mates' },
-                (payload) => { if (isMineAsRecipient(payload.old)) refreshNotifBadgeDebounced(); }
-            )
-            .subscribe();
-    } catch (e) {
-        console.warn('Realtime mates-badge subscription failed:', e);
     }
 
     // Realtime subscription for the chat badge specifically. Sending a

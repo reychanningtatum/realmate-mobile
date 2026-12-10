@@ -4030,7 +4030,6 @@ async function loadLedger(silent) {
             ? _sb.from('listings').select('*').eq('archived', false).eq('user_id', (await _sb.auth.getUser()).data?.user?.id || '__none__')
                 .order('created_at', { ascending: false })
             : Promise.resolve({ data: [] }),
-        typeof loadMatesCache === 'function' ? loadMatesCache() : Promise.resolve(),
         preloadOfferCounts()
     ]);
 
@@ -6275,51 +6274,6 @@ function _ensureSellerPopup() {
     document.body.appendChild(el);
 }
 
-function _ensureLockedPopup() {
-    if (document.getElementById('spLockedOverlay')) return;
-    const el = document.createElement('div');
-    el.id = 'spLockedOverlay';
-    el.innerHTML = `
-        <div id="spLockedBackdrop" onclick="closeLockedPopup()"></div>
-        <div id="spLockedSheet">
-            <div id="spLockedHandle"></div>
-            <div id="spLockedIcon"><i class="fas fa-lock"></i></div>
-            <div id="spLockedTitle">Seller Listings Locked</div>
-            <div id="spLockedMsg">To view this seller's active listings, you must first become realmates. Connect with this user to unlock their Live Market listings and build your trusted real estate network.</div>
-            <div id="spLockedActions">
-                <button id="spLockedAddBtn" onclick="handleAddMateFromLocked()">
-                    <i class="fas fa-user-plus"></i> Add as realmate
-                </button>
-                <button id="spLockedMsgBtn" onclick="closeLockedPopup(); sessionStorage.setItem('openChatWith', JSON.stringify({userId:window._spUserId,name:window._spName})); rmGoChat()">
-                    <i class="fas fa-comment-dots"></i> Message Instead
-                </button>
-                <button id="spLockedCancelBtn" onclick="closeLockedPopup()">Cancel</button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(el);
-
-    const sheet = document.getElementById('spLockedSheet');
-    let startY = 0, curY = 0, dragging = false;
-    sheet.addEventListener('touchstart', e => {
-        if (e.target.closest('button')) return;
-        startY = e.touches[0].clientY; dragging = true; curY = 0;
-        sheet.style.transition = 'none';
-    }, { passive: true });
-    sheet.addEventListener('touchmove', e => {
-        if (!dragging) return;
-        curY = e.touches[0].clientY - startY;
-        if (curY > 0) sheet.style.transform = `translateY(${curY}px)`;
-    }, { passive: true });
-    sheet.addEventListener('touchend', () => {
-        if (!dragging) return;
-        dragging = false;
-        sheet.style.transition = '';
-        sheet.style.transform = '';
-        if (curY > 80) closeLockedPopup();
-    });
-}
-
 // Self/seller identity menu — uses the shared account-menu.js modal engine
 // (account-menu.js/account-menu.css) so Portal and Profile render the exact
 // same modal component. Options differ per context: viewing your OWN listing
@@ -6442,13 +6396,6 @@ function closeSellerPopup() {
     if (typeof closeAccountMenu === 'function') closeAccountMenu();
 }
 
-function closeLockedPopup() {
-    const overlay = document.getElementById('spLockedOverlay');
-    if (!overlay) return;
-    overlay.classList.remove('sp-open');
-    document.body.style.overflow = '';
-}
-
 // Open a profile / their-listings page as a shell TAB-SWITCH into the 'me' tab,
 // mirroring rmGoChat EXACTLY — the one Back flow confirmed working on device.
 // Navigating the Portal's OWN iframe (the old location.href) forced a full reload
@@ -6482,70 +6429,11 @@ async function handleViewListings() {
     closeSellerPopup();
     const targetId = window._spUserId;
     if (!targetId) return;
-
-    // Get current user id
-    let myId = null;
-    try {
-        const { data: auth } = await _sb.auth.getUser();
-        myId = auth?.user?.id;
-    } catch {}
-
-    // If viewing own profile, allow directly. view=listings deep-links straight
-    // to the dashboard's Listings section (see dashboard-script.js).
-    if (!myId || myId === targetId) {
-        rmOpenProfileTab(`dashboard.html?user_id=${targetId}&view=listings`);
-        return;
-    }
-
-    // Check Realmate status by user IDs
-    let areRealmates = false;
-    try {
-        const { data: rows } = await _sb
-            .from('mates')
-            .select('status')
-            .or(`and(requester_id.eq.${myId},recipient_id.eq.${targetId}),and(requester_id.eq.${targetId},recipient_id.eq.${myId})`)
-            .eq('status', 'accepted')
-            .limit(1);
-        areRealmates = !!(rows && rows.length > 0);
-    } catch {}
-
-    if (areRealmates) {
-        rmOpenProfileTab(`dashboard.html?user_id=${targetId}&view=listings`);
-    } else {
-        _ensureLockedPopup();
-        document.getElementById('spLockedOverlay').classList.add('sp-open');
-        document.body.style.overflow = 'hidden';
-    }
+    // Every signed-in member can see a member's listings (2026-12-11, realmates
+    // removed — no locked sheet). view=listings deep-links straight to the
+    // Profile's Listings section (see dashboard-script.js).
+    rmOpenProfileTab(`dashboard.html?user_id=${targetId}&view=listings`);
 }
-
-async function handleAddMateFromLocked() {
-    const btn = document.getElementById('spLockedAddBtn');
-    if (!btn || btn.disabled) return;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Sending...';
-    try {
-        const result = await sendMateRequest(window._spName, window._spImg, window._spUserId);
-        if (result?.success) {
-            btn.innerHTML = '<i class="fas fa-check"></i> Request Sent';
-            btn.style.background = '#16a34a';
-            setTimeout(closeLockedPopup, 1400);
-        } else {
-            const msg = result?.error || 'Could not send request';
-            btn.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${msg}`;
-            btn.style.background = '#dc2626';
-            btn.disabled = false;
-            setTimeout(() => {
-                btn.innerHTML = '<i class="fas fa-user-plus"></i> Add as realmate';
-                btn.style.background = '';
-                btn.disabled = false;
-            }, 2500);
-        }
-    } catch {
-        btn.innerHTML = '<i class="fas fa-user-plus"></i> Add as realmate';
-        btn.disabled = false;
-    }
-}
-
 
 // ── Portal: minimize the top bar on scroll-down into a floating Search FAB ──
 // Scrolling down collapses the sticky top bar (tabs + filters + search) to give

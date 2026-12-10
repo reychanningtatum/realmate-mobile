@@ -602,7 +602,7 @@ async function handleCancelRequest(btn, targetUserId) {
 }
 
 async function handleUnfollow(btn, targetUserId) {
-    // showConfirmDialog is defined in mates.js, which every page that loads
+    // showConfirmDialog is defined in confirm-dialog.js, which every page that loads
     // follows.js also loads (see script order in dashboard.html);
     // falling back to the native confirm() keeps this safe if that ever changes.
     const confirmed = (typeof showConfirmDialog === 'function')

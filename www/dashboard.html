@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=6.5.0">
   <link rel="stylesheet" href="vendor/cropperjs/cropper.min.css?v=1.6.1">
   <link rel="stylesheet" href="vendor/googlefonts/fonts.css?v=1">
-  <link rel="stylesheet" href="dashboard-style.css?v=20261209c">
+  <link rel="stylesheet" href="dashboard-style.css?v=20261211a">
   <link rel="stylesheet" href="customer-service.css?v=3">
   <link rel="stylesheet" href="mobile-back.css">
   <!-- Live Market post styles (scoped under .lm-post-embed) so the profile's
@@ -59,7 +59,6 @@
   <div class="brand">
     <img src="images/realmate2.png" onclick="location.href='home-dashboard.html'">
   </div>
-  <div class="nav-item" onclick="location.href='realmates.html'"><i class="fas fa-user-group"></i> <span>My realmates</span></div>
   <div class="nav-item" onclick="openCustomerService()"><i class="fas fa-headset"></i> <span>Customer Service</span></div>
   <div class="nav-item" onclick="openFeedback()"><i class="fas fa-comment-dots"></i> <span>Feedback</span></div>
   <div class="nav-item" onclick="location.href='settings.html'"><i class="fas fa-cog"></i> <span>Settings</span></div>
@@ -137,12 +136,6 @@
                             <span id="handleDisplay"></span>
                         </div>
 
-                        <!-- realmates — the profile's only relationship count (Followers /
-                             Following were removed). Opens the realmates list. -->
-                        <button type="button" class="profile-realmates-line" id="realmatesLine" onclick="openStatsListModal('realmates')">
-                            <i class="fas fa-user-group"></i> <b id="matesCountProfile">0</b> <span id="matesCountProfileLabel">realmates</span>
-                        </button>
-
                         <!-- Mobile-only standalone nickname line (desktop keeps the inline
                              "(Nickname)" next to the name inside #nameDisplay, untouched —
                              see updateUI() in dashboard-script.js). -->
@@ -185,7 +178,6 @@
                         <button type="button" class="btn-contact-profile" id="profileContactBtn" onclick="openProfileContact()" style="display:none;" aria-label="Contact">
                             <i class="fas fa-phone"></i><span>Contact</span>
                         </button>
-                        <div id="profileMateBtn"></div>
                         <button type="button" class="btn-share-profile" id="profileShareBtn" onclick="shareProfileLink(event)" aria-label="Share Profile">
                             <i class="fas fa-arrow-up-from-bracket"></i><span>Share Profile</span>
                         </button>
@@ -249,30 +241,6 @@
             </div>
         </div>
 
-        <!-- Side column: Realmates -->
-        <div class="profile-side-col">
-            <div class="bento-card mates-widget profile-tab-panel" data-tab-panel="realmates" id="realMatesCard">
-                <div class="section-card-header">
-                    <h3 class="section-card-title"><i class="fas fa-user-group"></i> realmates</h3>
-                    <a href="realmates.html" class="mates-view-all">See All (<span id="matesCountBig">0</span>)</a>
-                </div>
-
-                <!-- Pending sent requests -->
-                <div id="pendingSentSection" class="mates-subsection" style="display:none;">
-                    <div class="mates-subsection-label mates-label-sent">
-                        <i class="fas fa-clock"></i> Awaiting Reply
-                    </div>
-                    <div id="pendingSentList"></div>
-                </div>
-
-                <!-- Accepted mates avatars -->
-                <div id="matesAvatarList" class="mates-avatar-grid"></div>
-                <div id="matesEmptyMsg" class="profile-empty-state" style="display:none;">
-                    <i class="fas fa-user-plus"></i>
-                    No mates yet. Start connecting!
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -309,18 +277,18 @@
             <label>Brokerage / Company <span class="input-field-optional">(Optional)</span></label>
             <input type="text" id="editBrokerage" maxlength="120" placeholder="Brokerage or company name">
         </div>
-        <!-- PRC licence number: profile_licenses (owner-only table). Shown only to
-             the member and their realmates (get_prc_license). Label follows the
+        <!-- PRC licence number: profile_licenses (owner-only table). Shown to every
+             signed-in member (get_prc_license; realmates removed 2026-12-11). Label follows the
              Profession: REBL No. (broker) / RESL No. (salesperson). -->
         <div class="input-field">
-            <label for="editPrc"><span id="editPrcLabelText">PRC License No.</span> <span class="input-field-optional">(Optional · shown only to your realmates)</span></label>
+            <label for="editPrc"><span id="editPrcLabelText">PRC License No.</span> <span class="input-field-optional">(Optional · shown to all members)</span></label>
             <input type="text" id="editPrc" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" placeholder="e.g. 0012345">
             <div id="editPrcError" class="input-field-optional" style="margin-top:4px;color:#dc2626;" hidden>Enter the licence number using digits only (4–10).</div>
         </div>
-        <!-- Mobile number: profiles.phone_number — shared only with your realmates
+        <!-- Mobile number: profiles.phone_number — shown to every signed-in member
              (Contact). Optional; editable any time after sign-up. -->
         <div class="input-field">
-            <label for="editPhone">Mobile Number <span class="input-field-optional">(Optional · shown only to your realmates)</span></label>
+            <label for="editPhone">Mobile Number <span class="input-field-optional">(Optional · shown to all members)</span></label>
             <input type="tel" id="editPhone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="e.g. 09171234567">
             <div id="editPhoneError" class="input-field-optional" style="margin-top:4px;color:#dc2626;" hidden>Enter a valid mobile number (10–13 digits).</div>
         </div>
@@ -453,9 +421,9 @@
     </div>
 </div>
 
-<!-- Stats List Modal (Followers / Following / Realmates) -->
+<!-- Stats List Modal (Followers / Following) -->
 <!-- Contact sheet (another member's profile): Call / WhatsApp / Viber — phone
-     numbers are shared between realmates only. If the viewer's notifications
+     numbers are shown to every signed-in member. If the viewer's notifications
      are off, they're told so and must have their own phone number on file. -->
 <div id="contactSheet" class="contact-sheet" hidden onclick="if (event.target === this) closeProfileContact()">
   <div class="contact-panel" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
@@ -548,8 +516,8 @@
 <script src="vendor/supabase-js.min.js?v=2.112.3"></script>
 <script src="compress.js?v=20261013a"></script>
 <script src="rm-sound.js?v=20261030f"></script>
-<script src="mates.js?v=20261022b"></script>
-<script src="follows.js?v=20261019e"></script>
+<script src="confirm-dialog.js?v=20261211a"></script>
+<script src="follows.js?v=20261211a"></script>
 <script src="profile-live.js?v=20261103a"></script>
 <script src="auth-guard.js?v=20261102b"></script>
 <!-- Shared account-menu modal (My Account/My Profile/My Listings) — same
@@ -566,19 +534,18 @@
 <script src="match-engine.js?v=20261102i"></script>
 <script src="developers.js?v=36"></script>
 <script src="rm-verified.js?v=20261031h"></script>
-<script src="livemarket.js?v=20261209g"></script>
-<script src="privacy.js?v=20261030f"></script>
+<script src="livemarket.js?v=20261211a"></script>
+<script src="privacy.js?v=20261211a"></script>
 <script src="deactivation.js?v=20261030f"></script>
-<script src="dashboard-script.js?v=20261209c"></script>
+<script src="dashboard-script.js?v=20261211a"></script>
 <script src="block-report.js?v=20261030f"></script>
 <script src="visibility.js?v=20261002a"></script>
 <script src="match-alert.js?v=20261102d"></script>
-<script src="notif-badge.js?v=20261030f"></script>
+<script src="notif-badge.js?v=20261211a"></script>
 
 <!-- Mobile Bottom Navigation -->
 <nav class="mobile-bottom-nav">
   <a class="mob-nav-item" href="home-dashboard.html"><i class="fas fa-house"></i><span>Home</span></a>
-  <a class="mob-nav-item" href="realmates.html" style="display:none"><i class="fas fa-user-group"></i><span>realmates</span></a>
   <a class="mob-nav-item" href="chat.html"><i class="fas fa-comment-dots"></i><span>Chat</span></a>
   <a class="mob-nav-item mob-nav-center" href="livemarket.html"><i class="fas fa-globe"></i><span>Portal</span></a>
   <a class="mob-nav-item" href="notifications.html"><i class="fas fa-bell"></i><span>Notifications</span></a>
@@ -587,7 +554,6 @@
     <span>Me</span>
     <div class="mob-nav-menu" id="navMenu">
       <a href="dashboard.html"><i class="fas fa-user-tie"></i> Profile</a>
-      <a href="realmates.html"><i class="fas fa-user-group"></i> realmates</a>
       <a href="analytics.html" style="display:none"><i class="fas fa-chart-area"></i> Analytics</a>
       <a href="#" onclick="event.preventDefault(); openCustomerService()"><i class="fas fa-headset"></i> Customer Service</a>
       <a href="#" onclick="event.preventDefault(); openFeedback()"><i class="fas fa-comment-dots"></i> Feedback</a>

@@ -114,7 +114,7 @@ h1, h2, h3 { font-family: 'Playfair Display', serif; margin: 0; }
    ========================================= */
 .profile-layout {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr) 280px;
+    grid-template-columns: 240px minmax(0, 1fr);   /* realmates side column removed 2026-12-11 */
     gap: 24px;
     max-width: 1160px;
     margin: 0 auto;
@@ -2145,11 +2145,11 @@ html[data-theme="dark"] .contact-opt, html[data-theme="dark"] .contact-input { b
 .profile-action-col:not(.profile-actions-own) #profileContactBtn span,
 .profile-action-col:not(.profile-actions-own) #profileShareBtn span { display: none; }
 @media (max-width: 768px) {
-    .profile-action-col:not(.profile-actions-own) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px 40px; }
+    /* Message | phone | share (realmate button removed 2026-12-11). */
+    .profile-action-col:not(.profile-actions-own) { grid-template-columns: minmax(0, 1fr) 40px 40px; }
     .profile-action-col:not(.profile-actions-own) #profileMessageBtn { grid-column: 1; grid-row: 1; }
-    .profile-action-col:not(.profile-actions-own) #profileMateBtn { grid-column: 2; grid-row: 1; }
-    .profile-action-col:not(.profile-actions-own) #profileContactBtn { grid-column: 3; grid-row: 1; }
-    .profile-action-col:not(.profile-actions-own) #profileShareBtn { grid-column: 4; grid-row: 1; }
+    .profile-action-col:not(.profile-actions-own) #profileContactBtn { grid-column: 2; grid-row: 1; }
+    .profile-action-col:not(.profile-actions-own) #profileShareBtn { grid-column: 3; grid-row: 1; }
     .profile-action-col:not(.profile-actions-own) .profile-more-menu-wrap { grid-column: 1 / -1; grid-row: 2; }
     /* Two text buttons share the row with the circles: tighter side padding so
        "Add as realmate" fits on one line on most phones (still wraps if not). */

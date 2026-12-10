@@ -19,29 +19,6 @@
     // Notifications Hub's header search button clicks the (hidden) FAB to
     // open it, with its own Recent Searches bucket.
     const IS_NOTIF_PAGE = /notifications\.html/i.test(location.pathname);
-    // Realmates page: this overlay searches ONLY registered users/profiles —
-    // never listings or any other Portal content. Selecting a result opens
-    // that user's profile. Kept deliberately separate from the Portal search,
-    // which spans people + listings.
-    const IS_REALMATES_PAGE = /realmates\.html/i.test(location.pathname);
-
-    // Returns the set of account ids the current user is an accepted
-    // Realmate with — by id, not display name, so a rename never affects
-    // who counts as connected.
-    async function getMyRealmateIds(sb, myId) {
-        if (!myId) return new Set();
-        try {
-            const [a, b] = await Promise.all([
-                sb.from('mates').select('recipient_id').eq('requester_id', myId).eq('status', 'accepted'),
-                sb.from('mates').select('requester_id').eq('recipient_id', myId).eq('status', 'accepted')
-            ]);
-            const ids = new Set();
-            (a.data || []).forEach(r => r.recipient_id && ids.add(String(r.recipient_id)));
-            (b.data || []).forEach(r => r.requester_id && ids.add(String(r.requester_id)));
-            return ids;
-        } catch { return new Set(); }
-    }
-
     // Search history — persisted per account (keyed by user id, so one
     // user's history never appears for another) AND per context (Feed vs
     // Forum use separate keys, so a search made on one never shows up on the
@@ -428,7 +405,7 @@
             <div class="so-box">
                 <div class="so-input-row">
                     <i class="fas fa-magnifying-glass"></i>
-                    <input id="soInput" type="text" enterkeyhint="search" placeholder="${IS_REALMATES_PAGE ? 'Search realmates…' : 'Search people…'}" autocomplete="off">
+                    <input id="soInput" type="text" enterkeyhint="search" placeholder="Search people…" autocomplete="off">
                     ${_hideChips ? '' : `
                     <span class="so-enter" onclick="window.__searchEnter()">↵ Enter</span>
                     <span class="so-esc" onclick="window.__closeSearchOverlay()">ESC</span>
@@ -646,17 +623,6 @@
         _lastQ = q;
         const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         const pat = `%${q}%`;
-        // Realmates page: users only. Query profiles alone and render just the
-        // People results — no listings, no forum, no other Portal content.
-        if (IS_REALMATES_PAGE) {
-            const pr = await sb.from('profiles').select('id,full_name,avatar_url,job_title,division')
-                .or(`full_name.ilike.${pat},job_title.ilike.${pat},division.ilike.${pat}`).eq('is_hidden', false).limit(12);
-            let _people = pr.data || [];
-            if (window.RMDeact) { try { _people = await RMDeact.filterItemsByOwner(_people, 'id'); } catch (e) {} }
-            renderResults(_people, q);
-            return;
-        }
-
         // People search: listings are intentionally NOT searched here — they
         // belong to the Portal's own search.
         const pr = await sb.from('profiles').select('id,full_name,avatar_url,job_title,division')

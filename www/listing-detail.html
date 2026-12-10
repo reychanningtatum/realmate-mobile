@@ -398,14 +398,13 @@
 <script src="auth-guard.js?v=20261102b"></script>
 <script src="visibility.js?v=20261002a"></script>
 <script src="rm-sound.js?v=20261030f"></script>
-<script src="mates.js?v=20261022b"></script>
 <script src="nav-menu.js?v=20261030f"></script>
 <script src="location-engine.js?v=20260809b"></script>
 <script src="match-engine.js?v=20261102i"></script>
 <script src="developers.js?v=36"></script>
 <script src="rm-track.js?v=20261019e"></script>
 <script src="match-alert.js?v=20261102d"></script>
-<script src="notif-badge.js?v=20261030f"></script>
+<script src="notif-badge.js?v=20261211a"></script>
 <script>
 const _sb = supabase.createClient(window.RM_ENV.url, window.RM_ENV.anonKey);
 
@@ -1106,109 +1105,6 @@ function ldCompletionText(category){
 function ldIsWilling(category){ return (category||'').toUpperCase().trim().startsWith('WILLING'); }
 function avatarFallback(n){ return `https://ui-avatars.com/api/?name=${encodeURIComponent(n||'?')}&background=0f172a&color=fff`; }
 
-// ── Realmate access gate ──────────────────────────────
-// Renders the gate that stands in for a non-Realmate's listing. It reflects the
-// ACTUAL request status (resolved before render), so a request already sent from
-// another tab/page is recognized here instead of offering to send another one.
-// state: 'none' | 'pending-sent' | 'pending-incoming' (accepted → no gate).
-function ldRealmateGateHtml(state, name, img, job) {
-  const safeName = String(name || 'this user').replace(/'/g, "\\'");
-  const head = `
-      <img src="${img}" onerror="this.src='${avatarFallback(name)}'" style="width:72px;height:72px;border-radius:50%;object-fit:cover;">
-      <div style="font-size:17px;font-weight:800;color:#0f172a;">${name}</div>
-      ${job ? `<div style="font-size:13px;color:#64748b;font-weight:600;">${job}</div>` : ''}`;
-
-  if (state === 'pending-sent') {
-    return `
-      ${head}
-      <div style="width:44px;height:44px;border-radius:50%;background:rgba(148,163,184,0.15);color:#64748b;display:flex;align-items:center;justify-content:center;font-size:17px;margin-top:10px;"><i class="fas fa-clock"></i></div>
-      <div style="font-size:15px;font-weight:700;color:#0f172a;">realmate Request Sent</div>
-      <div style="font-size:13px;color:#64748b;max-width:320px;line-height:1.5;">Your realmate request is pending. You'll be able to view this listing once the user accepts your request.</div>
-      <button disabled style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:24px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#94a3b8;font-weight:700;font-size:13.5px;cursor:default;">
-        <i class="fas fa-clock"></i> Request Sent
-      </button>`;
-  }
-
-  if (state === 'pending-incoming') {
-    return `
-      ${head}
-      <div style="width:44px;height:44px;border-radius:50%;background:rgba(59,130,246,0.12);color:#3b82f6;display:flex;align-items:center;justify-content:center;font-size:17px;margin-top:10px;"><i class="fas fa-user-clock"></i></div>
-      <div style="font-size:15px;font-weight:700;color:#0f172a;">${name} wants to be your realmate</div>
-      <div style="font-size:13px;color:#64748b;max-width:320px;line-height:1.5;">Accept their request to connect and view this listing.</div>
-      <button onclick="ldGateAcceptMate(this)" style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:24px;border:1.5px solid #3b82f6;background:#3b82f6;color:#fff;font-weight:700;font-size:13.5px;cursor:pointer;">
-        <i class="fas fa-check"></i> Accept Request
-      </button>`;
-  }
-
-  // 'none' (or unresolved) → offer to send a request.
-  return `
-      ${head}
-      <div style="width:44px;height:44px;border-radius:50%;background:rgba(50,205,50,0.12);color:#32cd32;display:flex;align-items:center;justify-content:center;font-size:17px;margin-top:10px;"><i class="fas fa-lock"></i></div>
-      <div style="font-size:15px;font-weight:700;color:#0f172a;">Become realmates to view this listing.</div>
-      <div style="font-size:13px;color:#64748b;max-width:320px;line-height:1.5;">Add this user as a realmate to access their property listings.</div>
-      <button onclick="ldGateAddMate(this)" style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:24px;border:1.5px solid #32cd32;background:#fff;color:#15803d;font-weight:700;font-size:13.5px;cursor:pointer;">
-        <i class="fas fa-user-plus"></i> Add as realmate
-      </button>`;
-}
-
-// Wrap the gate inner-HTML in the shared flex container, carrying the poster's
-// details as data-* so the in-page handlers can re-render after a status change.
-function ldGateWrap(state, name, img, job) {
-  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  return `<div id="ldRealmateGate" data-name="${esc(name)}" data-img="${esc(img)}" data-job="${esc(job||'')}"
-       style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:60px 24px;">
-      ${ldRealmateGateHtml(state, name, img, job)}
-    </div>`;
-}
-
-// "Add as Realmate" from the gate: send the request, then flip the gate to the
-// pending state so no second request can be sent and the status stays in sync.
-async function ldGateAddMate(btn) {
-  const gate = document.getElementById('ldRealmateGate');
-  const name = gate?.dataset.name || '';
-  const img  = gate?.dataset.img  || '';
-  const job  = gate?.dataset.job  || '';
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-  const result = (typeof sendMateRequest === 'function')
-    ? await sendMateRequest(name, img)
-    : { success: false, error: 'unavailable' };
-
-  if (result.success && result.accepted) {
-    // They had already requested us → now Realmates. Reload to reveal the listing.
-    location.reload();
-    return;
-  }
-  if (result.success) {
-    if (gate) gate.innerHTML = ldRealmateGateHtml('pending-sent', name, img, job);
-    return;
-  }
-  // Failed (including an already-pending request the DB rejected) → show pending,
-  // never leave an actionable "Add" that would just error again.
-  if (/pending|already/i.test(result.error || '')) {
-    if (gate) gate.innerHTML = ldRealmateGateHtml('pending-sent', name, img, job);
-    return;
-  }
-  btn.disabled = false;
-  btn.innerHTML = '<i class="fas fa-user-plus"></i> Add as realmate';
-  console.error('Realmate request failed:', result.error);
-  (window.showToast || alert)('Could not send realmate request: ' + (result.error || 'Unknown error'), 'error');
-}
-
-// "Accept Request" from the gate: accept the incoming request, then reload so the
-// now-unlocked listing renders.
-async function ldGateAcceptMate(btn) {
-  const gate = document.getElementById('ldRealmateGate');
-  const name = gate?.dataset.name || '';
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-  const result = (typeof acceptMateRequest === 'function')
-    ? await acceptMateRequest(name)
-    : { success: false };
-  if (result.success) { location.reload(); return; }
-  btn.disabled = false;
-  btn.innerHTML = '<i class="fas fa-check"></i> Accept Request';
-}
 // A ui-avatars.com URL is an auto-generated initials placeholder, not a real
 // uploaded photo — it bakes in whatever name was current when generated, so
 // trusting a stored one as-is after a rename shows stale initials forever.
@@ -1440,30 +1336,17 @@ async function loadListing(){
   `;
 
   // Bottom action bar
-  // Load the LIVE realmate relationship first — mates.js's mateButtonHtml reads
-  // getMateStatus() off _matesCache, which is otherwise empty/stale on this page, so
-  // the button wrongly showed "Add as Mate" even when the two users are already
-  // realmates. Populate the shared cache, then DIRECTLY seed THIS owner's status via
-  // this page's own authenticated client (mates.js's client can be a different,
-  // not-yet-ready one here) — id-based, so it's correct even after a rename.
-  if (typeof loadMatesCache === 'function') { try { await loadMatesCache(); } catch(e){} }
-  try { await ldSeedMateStatus(listing.user_id, name); } catch(e){}
   const bar = document.getElementById('ldActionBar');
   if(isAnon || isOwner){
     bar.style.display = 'none';
   } else if(isSold){
-    // Sold units are off the market — no Send Offer, but you can still connect
-    // with the seller.
-    bar.innerHTML = `<button class="ld-btn-ghost ld-btn-sold${ldIsWilling(listing.category)?' ld-btn-sold-willing':''}" disabled><i class="fas fa-check-circle"></i> ${safeText(ldCompletionText(listing.category))}</button><span id="ldMateSlot" style="display:contents">${mateButtonHtml(name,'ld-mate',listing.user_id)}</span>`;
+    // Sold units are off the market — no Send Offer.
+    bar.innerHTML = `<button class="ld-btn-ghost ld-btn-sold${ldIsWilling(listing.category)?' ld-btn-sold-willing':''}" disabled><i class="fas fa-check-circle"></i> ${safeText(ldCompletionText(listing.category))}</button>`;
     bar.style.display = 'flex';
   } else {
-    bar.innerHTML = `<button class="ld-btn-ghost" onclick="sendOfferLd(this)"><i class="fas fa-handshake"></i> Send Offer</button><span id="ldMateSlot" style="display:contents">${mateButtonHtml(name,'ld-mate',listing.user_id)}</span>`;
+    bar.innerHTML = `<button class="ld-btn-ghost" onclick="sendOfferLd(this)"><i class="fas fa-handshake"></i> Send Offer</button>`;
     bar.style.display = 'flex';
   }
-  // Keep the button synced with the LIVE relationship: re-render it whenever the
-  // mates table changes (either user accepts/sends/cancels), and when returning to
-  // the page. Uses the same source of truth (mates table) as everywhere else.
-  if (!isAnon && !isOwner) ldWatchMateStatus(name);
 
   // Restore pinned state (shared with the Portal's 'rm_pinned' store)
   try{
@@ -1752,64 +1635,6 @@ function navLdLightbox(dir){
   if (next < 0 || next > imgs.length - 1) return;   // clamp (no wrap → natural adjacent slide)
   _ldLbIdx = next;
   _ldSetTrack(true);
-}
-
-// ── Live realmate-relationship sync for the mate button ──────────────────────
-// Re-render #ldMateSlot from the current cache, and keep it synced with the LIVE
-// mates table (realtime) + when the user returns to the page — so if the two users
-// are (or become) realmates, Listing Detail reflects it immediately.
-function ldRenderMateSlot(ownerName){
-  const slot = document.getElementById('ldMateSlot');
-  const ownerId = window._ldListing && window._ldListing.user_id;
-  if (slot && typeof mateButtonHtml === 'function') slot.innerHTML = mateButtonHtml(ownerName, 'ld-mate', ownerId);
-}
-// Query the mates table with THIS page's authenticated client and seed the shared
-// caches (id + name keyed) for the owner — the real source of truth, id-based.
-async function ldSeedMateStatus(ownerId, ownerName){
-  try {
-    const { data } = await _sb.auth.getUser();
-    const myId = data && data.user && data.user.id;
-    if (!myId || !ownerId) return;
-    const { data: rows } = await _sb.from('mates')
-      .select('status,requester_id,recipient_id')
-      .or(`and(requester_id.eq.${myId},recipient_id.eq.${ownerId}),and(requester_id.eq.${ownerId},recipient_id.eq.${myId})`)
-      .limit(1);
-    const r = rows && rows[0];
-    const status = !r ? 'none' : (r.status === 'accepted' ? 'accepted' : (r.requester_id === myId ? 'pending_sent' : 'pending_received'));
-    if (typeof _matesCacheById !== 'undefined') { if (status === 'none') delete _matesCacheById[ownerId]; else _matesCacheById[ownerId] = status; }
-    if (typeof _matesCache !== 'undefined' && ownerName) { if (status === 'none') delete _matesCache[ownerName]; else _matesCache[ownerName] = status; }
-  } catch(e){}
-}
-// Re-seed from the live table, then re-render the button.
-async function ldRefreshMate(){
-  const l = window._ldListing; if (!l) return;
-  try { await ldSeedMateStatus(l.user_id, l.user_name); } catch(e){}
-  ldRenderMateSlot(l.user_name);
-}
-let _ldMateChannel = null;
-async function ldWatchMateStatus(ownerName){
-  const onChange = async () => { await ldRefreshMate(); };
-  try {
-    if (_ldMateChannel) { try { _sb.removeChannel(_ldMateChannel); } catch(e){} _ldMateChannel = null; }
-    const { data } = await _sb.auth.getUser();
-    const myId = data?.user?.id;
-    if (myId) {
-      _ldMateChannel = _sb.channel('ld-mates-' + myId)
-        .on('postgres_changes', { event:'*', schema:'public', table:'mates', filter:'requester_id=eq.'+myId }, onChange)
-        .on('postgres_changes', { event:'*', schema:'public', table:'mates', filter:'recipient_id=eq.'+myId }, onChange)
-        .subscribe();
-    }
-  } catch(e){}
-  // Returning to the page (e.g. accepted the request elsewhere) → re-check.
-  if (!ldWatchMateStatus._bound) {
-    ldWatchMateStatus._bound = true;
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        const n = window._ldListing && window._ldListing.user_name;
-        if (n) onChange();
-      }
-    });
-  }
 }
 
 // Origin-aware Back: if this listing was opened from a user's PROFILE listings

@@ -176,7 +176,7 @@ async function fetchNotificationsList() {
     }
 }
 
-// All | Unread | Realmate Requests — which tab is currently selected.
+// All | Unread — which tab is currently selected.
 let _notifFilter = 'all';
 function setNotifFilter(filter) {
     _notifFilter = filter;
@@ -200,15 +200,6 @@ function _buildNotificationCard(notif) {
     if (type === 'offer') {
         typeIcon = "fa-handshake";
         contextClass = "badge-offer";
-    } else if (type === 'mate_request') {
-        typeIcon = "fa-user-plus";
-        contextClass = "badge-mate";
-    } else if (type === 'mate_accepted') {
-        typeIcon = "fa-user-group";
-        contextClass = "badge-mate";
-    } else if (type === 'mate_declined') {
-        typeIcon = "fa-user-xmark";
-        contextClass = "badge-mate";
     } else if (type === 'follow') {
         typeIcon = "fa-user-check";
         contextClass = "badge-mate";
@@ -229,41 +220,11 @@ function _buildNotificationCard(notif) {
         contextClass = "badge-removed";
     }
 
-    // The mates table (via getMateStatus) is the actual source of truth for
-    // a request's outcome — 'pending_received' means it's still awaiting a
-    // decision, 'accepted' means it was accepted, anything else means the
-    // row is gone (declined, or removed after being accepted). is_read must
-    // never stand in for this: viewing the notification (or "mark all as
-    // read") only flips is_read, it doesn't touch the request itself, so
-    // using is_read here was showing "Request declined." for requests that
-    // were simply READ while still genuinely pending. Passing sender_id
-    // alongside the name lets this resolve correctly even if the sender
-    // renamed after the mates row was written (see _matesCacheById).
     // Notification fields are written by other members, so they are always
     // rendered as text: HTML-escaped, and JS-escaped inside onclick arguments.
     const _nEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const _nJsArg = (s) => _nEsc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-    const mateStatus = typeof getMateStatus === 'function' ? getMateStatus(notif.sender_user_name, notif.sender_id) : 'none';
-    const isStillPending = mateStatus === 'pending_received';
-    // event.stopPropagation() keeps Accept/Decline in-place: the card itself has a
-    // row-level onclick that routes mate_request notifications to the sender's
-    // profile, and without this the button click would bubble up and navigate away
-    // instead of just accepting/declining right here.
-    const mateActions = (type === 'mate_request' && isStillPending) ? `
-        <div class="mate-request-actions">
-            <button class="mate-accept-btn" onclick="event.stopPropagation(); handleNotifAcceptMate(this, '${_nJsArg(notif.sender_user_name)}', '${_nJsArg(notif.id)}')">
-                <i class="fas fa-check"></i> Accept
-            </button>
-            <button class="mate-decline-btn" onclick="event.stopPropagation(); handleNotifDeclineMate(this, '${_nJsArg(notif.sender_user_name)}', '${_nJsArg(notif.id)}')">
-                <i class="fas fa-times"></i> Decline
-            </button>
-        </div>` : (type === 'mate_request' && !isStillPending
-            ? (mateStatus === 'accepted'
-                ? `<p class="mate-confirmed-msg"><i class="fas fa-user-group"></i> You are now realmates!</p>`
-                : `<p class="mate-declined-msg">Request declined.</p>`)
-            : '');
-
     // Follow requests (Private account, approval-required). Show Accept/Reject
     // while the request is still pending (in the pre-fetched set); once handled,
     // show a confirmation. Accepting lets the follower see my About.
@@ -305,7 +266,6 @@ function _buildNotificationCard(notif) {
             <span class="hub-timestamp-label">
                 <i class="far fa-clock"></i> ${formatRelativeTime(notif.created_at || notif.timestamp)}
             </span>
-            ${mateActions}
             ${followActions}
         </div>
         ${!notif.is_read ? '<div class="hub-unread-marker-dot"></div>' : ''}
@@ -330,26 +290,9 @@ function renderNotificationsInterface() {
         tabCount.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
     }
 
-    // Requests badge counts requests that are STILL actionable (per the
-    // mates table, not per is_read) — same "pending_received" source of
-    // truth _buildNotificationCard uses, so this number never disagrees
-    // with what the Requests tab's own cards show once opened.
-    const pendingRequestsCount = localNotificationsCache.filter(n =>
-        n.type === 'mate_request' &&
-        typeof getMateStatus === 'function' &&
-        getMateStatus(n.sender_user_name, n.sender_id) === 'pending_received'
-    ).length;
-    const requestsTabCount = document.getElementById('notifRequestsTabCount');
-    if (requestsTabCount) {
-        requestsTabCount.textContent = pendingRequestsCount;
-        requestsTabCount.style.display = pendingRequestsCount > 0 ? 'inline-flex' : 'none';
-    }
-
     let filtered = localNotificationsCache;
     if (_notifFilter === 'unread') {
         filtered = localNotificationsCache.filter(n => !n.is_read);
-    } else if (_notifFilter === 'requests') {
-        filtered = localNotificationsCache.filter(n => n.type === 'mate_request');
     }
 
     // Collapse duplicate REQUEST cards to the latest per sender: only ONE live
@@ -369,9 +312,7 @@ function renderNotificationsInterface() {
     if (filtered.length === 0) {
         const emptyText = _notifFilter === 'unread'
             ? "You're all caught up — no unread notifications."
-            : _notifFilter === 'requests'
-                ? 'No realmate requests yet.'
-                : 'Your timeline is clean. No notification payloads logged.';
+            : 'Your timeline is clean. No notification payloads logged.';
         container.innerHTML = `
             <div class="hub-empty-state-card">
                 <i class="fas fa-bell-slash"></i>
@@ -644,20 +585,12 @@ function setupRealtimeNotificationListener() {
                 if (targetMatch && !_isRetiredNotif(payload.new)) {
                     _resolveLiveSenders([payload.new]).finally(async () => {
                         localNotificationsCache.unshift(payload.new);
-                        // A newly-arrived realmate/follow REQUEST changes the
-                        // relationship state, but this realtime feed only carries
-                        // the notification row — the mates cache getMateStatus()
-                        // reads was loaded BEFORE this request existed, so the card
-                        // would render the stale state ("Request declined." from a
-                        // prior request between the same two users) instead of the
-                        // new pending request's Accept/Decline. Refresh the shared
-                        // relationship source of truth first, then render, so the
-                        // card reflects the LATEST active request. (Realtime, not a
-                        // timer/poll.)
+                        // A newly-arrived follow REQUEST changes the relationship
+                        // state, but this realtime feed only carries the notification
+                        // row — refresh the pending follow-request set first, then
+                        // render, so the card shows Accept/Reject correctly.
                         const _t = payload.new.type;
-                        if (_t === 'mate_request' || _t === 'mate_accepted' || _t === 'mate_declined' ||
-                            _t === 'follow_request' || _t === 'follow' || _t === 'follow_accepted') {
-                            try { if (typeof loadMatesCache === 'function') await loadMatesCache(); } catch (e) {}
+                        if (_t === 'follow_request' || _t === 'follow' || _t === 'follow_accepted') {
                             try {
                                 window._pendingFollowerIds = new Set(
                                     (typeof listFollowRequests === 'function' ? await listFollowRequests() : [])
@@ -728,74 +661,11 @@ async function handleNotifRejectFollow(btn, followerId, notifId) {
     (window.showToast || function () {})('Follow request declined.', 'success');
 }
 
-async function handleNotifAcceptMate(btn, senderName, notifId) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-    // The DB relationship is the source of truth — only advance the UI when the
-    // acceptance actually persisted. Previously the result was ignored, so a
-    // failed accept (e.g. a request whose ids/names had drifted) still flipped
-    // the card to "You are now Realmates!" while the row stayed pending.
-    const result = await acceptMateRequest(senderName);
-    if (!result || result.error) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check"></i> Accept';
-        console.error('[notif] accept failed:', result && result.error);
-        (window.showToast || alert)(`Could not accept request: ${(result && result.error) || 'Unknown error'}`, 'error');
-        return;
-    }
-
-    await markSingleNotificationAsRead(notifId);
-    // Mark in local cache, then do a full re-render — this request now
-    // belongs in neither its old spot in the dedicated pending-requests
-    // section (it's no longer pending) nor needs manual DOM surgery there;
-    // a fresh render recomputes both sections from the updated cache
-    // (getMateStatus now reads 'accepted' straight from the mates cache that
-    // acceptMateRequest refreshed on success).
-    const cached = localNotificationsCache.find(n => n.id === notifId);
-    if (cached) cached.is_read = true;
-    renderNotificationsInterface();
-}
-
-async function handleNotifDeclineMate(btn, senderName, notifId) {
-    btn.disabled = true;
-    const _orig = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-    // The DB relationship is the source of truth — only advance the UI when the
-    // decline actually persisted (mirrors handleNotifAcceptMate). The result was
-    // previously ignored, so a failed/no-op decline still marked the card read
-    // and re-rendered while the pending row survived — leaving Accept/Decline in
-    // place (the "Decline does nothing" bug). On failure keep the buttons + toast.
-    const result = await declineMateRequest(senderName);
-    if (!result || result.error) {
-        btn.disabled = false;
-        btn.innerHTML = _orig;
-        console.error('[notif] decline failed:', result && result.error);
-        (window.showToast || alert)(`Could not decline request: ${(result && result.error) || 'Unknown error'}`, 'error');
-        return;
-    }
-
-    await markSingleNotificationAsRead(notifId);
-    const cached = localNotificationsCache.find(n => n.id === notifId);
-    if (cached) cached.is_read = true;
-    renderNotificationsInterface();
-}
-
 /**
  * 🚀 LIFECYCLE INITIALIZER CONSTRUCTOR
  */
 window.onload = async () => {
-    // Both are independent network round trips; run them together, then
-    // render once both have landed. Rendering only off fetchNotificationsList
-    // (the old behavior) could paint mate_request cards before mates.js's own
-    // DOMContentLoaded-triggered loadMatesCache() had finished — every
-    // request looked "declined" for that first paint since getMateStatus()
-    // had nothing loaded yet to look up.
-    await Promise.all([
-        fetchNotificationsList(),
-        typeof loadMatesCache === 'function' ? loadMatesCache() : Promise.resolve()
-    ]);
+    await fetchNotificationsList();
     renderNotificationsInterface();
     setupRealtimeNotificationListener();
     // NOTE: opening the Notifications page does NOT mark anything read. Reads
@@ -833,7 +703,6 @@ window.onload = async () => {
         if (t) return;
         t = setTimeout(async function () {
             t = null;
-            try { if (typeof loadMatesCache === 'function') await loadMatesCache(); } catch (e) {}
             try {
                 window._pendingFollowerIds = new Set(
                     (typeof listFollowRequests === 'function' ? await listFollowRequests() : [])
