@@ -1660,11 +1660,11 @@ async function _loadProfileRun() {
     _refreshActiveListingsCount(targetId);
     // Access (privacy.js): listings for every signed-in member; About on a
     // Private account only for approved followers (2026-12-11, realmates removed).
-    const _acc = (effectivelyViewingOther && window.RMPriv)
-        ? await RMPriv.resolve(targetId)
-        : { isSelf: true, ownerPublic: true, isFollower: true, myId: targetId };
-    const _canListings = window.RMPriv ? RMPriv.can('listings', _acc) : true;
-    const _canAbout    = window.RMPriv ? RMPriv.can('about', _acc)    : true;
+    // Fails CLOSED: if privacy.js isn't available, another member's About stays
+    // hidden (only the owner sees it); listings follow their every-member rule.
+    const _acc = (effectivelyViewingOther && window.RMPriv) ? await RMPriv.resolve(targetId) : null;
+    const _canListings = !effectivelyViewingOther || (_acc ? RMPriv.can('listings', _acc) : true);
+    const _canAbout    = !effectivelyViewingOther || (_acc ? RMPriv.can('about', _acc)    : false);
     await renderRecentListings(targetId, _canListings);
 
     // Portal "View Listings" deep-link: land directly on the Listings section
