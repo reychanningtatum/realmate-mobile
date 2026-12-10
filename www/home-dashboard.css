@@ -60,7 +60,7 @@ html.rm-embedded .hd { padding-bottom: 24px; }
 .hd-hero-top { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; }
 .hd-logo { height: 26px; width: auto; }
 .hd-greet, .hd-sub, .hd-date { text-shadow: var(--hd-glow); }
-/* Night (6 PM – 6 AM): the night skyline under a soft dark fade, white text. */
+/* Night (6:46 PM – 5:30 AM since 2026-12-10): the night skyline under a soft dark fade, white text. */
 .hd-hero.hd-night {
   --hd-ink: #ffffff;
   --hd-sub: rgba(255, 255, 255, .86);
@@ -74,7 +74,7 @@ html.rm-embedded .hd { padding-bottom: 24px; }
     url("images/home-cover-night.jpg") center 35% / cover no-repeat,
     #0b1630;
 }
-/* Afternoon (12 PM – 6 PM, 2026-12-08): the sunset skyline under a soft warm-dark
+/* Sunset (5:00 PM – 6:45 PM since 2026-12-10; class name kept): the sunset skyline under a soft warm-dark
    fade at the top, white text (the sky behind the greeting is mid-tone). */
 .hd-hero.hd-afternoon {
   --hd-ink: #ffffff;
@@ -88,6 +88,36 @@ html.rm-embedded .hd { padding-bottom: 24px; }
     linear-gradient(180deg, var(--hd-veil-top) 0%, var(--hd-veil-mid) 60%, var(--hd-veil-bot) 100%),
     url("images/home-cover-afternoon.jpg") center 40% / cover no-repeat,
     #3b2a4a;
+}
+/* Noon (10:00 AM – 4:59 PM, 2026-12-10): the bright noon skyline under a soft
+   deep-blue fade at the top, white text (the blue sky behind the greeting). */
+.hd-hero.hd-noon {
+  --hd-ink: #ffffff;
+  --hd-sub: rgba(255, 255, 255, .9);
+  --hd-veil-top: rgba(8, 30, 66, .42);
+  --hd-veil-mid: rgba(8, 30, 66, .16);
+  --hd-veil-bot: rgba(8, 30, 66, 0);
+  --hd-glow: 0 0 10px rgba(4, 20, 48, .5), 0 0 2px rgba(4, 20, 48, .4);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, var(--hd-veil-top) 0%, var(--hd-veil-mid) 60%, var(--hd-veil-bot) 100%),
+    url("images/home-cover-noon.jpg") center 40% / cover no-repeat,
+    #3d82d6;
+}
+/* Dawn (5:31 – 5:59 AM, 2026-12-10): the dawn skyline under a soft dusk-blue fade,
+   white text. */
+.hd-hero.hd-dawn {
+  --hd-ink: #ffffff;
+  --hd-sub: rgba(255, 255, 255, .88);
+  --hd-veil-top: rgba(20, 22, 60, .48);
+  --hd-veil-mid: rgba(20, 22, 60, .2);
+  --hd-veil-bot: rgba(20, 22, 60, .02);
+  --hd-glow: 0 0 10px rgba(0, 0, 0, .5), 0 0 2px rgba(0, 0, 0, .4);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, var(--hd-veil-top) 0%, var(--hd-veil-mid) 60%, var(--hd-veil-bot) 100%),
+    url("images/home-cover-dawn.jpg") center 40% / cover no-repeat,
+    #3a3f7a;
 }
 .hd-date { display: flex; flex-direction: column; align-items: flex-end; text-align: right; line-height: 1.2; }
 .hd-date-day { font-size: 13px; font-weight: 700; color: var(--hd-ink); }

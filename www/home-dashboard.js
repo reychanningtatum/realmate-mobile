@@ -100,13 +100,29 @@
     el.innerHTML = '<span class="hd-date-day">' + d.toLocaleDateString('en-US', { weekday: 'long' }) +
       ' · <span class="hd-date-time">' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</span></span>' +
       '<span class="hd-date-full">' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</span>';
-    // Night cover photo from 6:00 PM to 5:59 AM (when the greeting says "Good evening");
-    // the afternoon photo from 12:00 PM to 5:59 PM ("Good afternoon"); morning otherwise.
+    // Cover photo by time of day (user, 2026-12-10), ONE rule — coverPhase(d):
+    //   night   6:46 PM – 5:30 AM (night skyline)
+    //   dawn    5:31 AM – 5:59 AM (dawn skyline)
+    //   morning 6:00 AM – 9:59 AM (morning photo, the default)
+    //   noon   10:00 AM – 4:59 PM (bright noon skyline; also covers 4–5 PM until sunset)
+    //   sunset  5:00 PM – 6:45 PM (sunset skyline)
     var hero = document.querySelector('.hd-hero');
-    if (hero) { hero.classList.toggle('hd-night', isNight(d)); hero.classList.toggle('hd-afternoon', isAfternoon(d)); }
+    if (hero) {
+      var ph = coverPhase(d);
+      hero.classList.toggle('hd-night', ph === 'night');
+      hero.classList.toggle('hd-afternoon', ph === 'sunset');
+      hero.classList.toggle('hd-noon', ph === 'noon');
+      hero.classList.toggle('hd-dawn', ph === 'dawn');
+    }
   }
-  function isNight(d) { var h = d.getHours(); return h >= 18 || h < 6; }
-  function isAfternoon(d) { var h = d.getHours(); return h >= 12 && h < 18; }
+  function coverPhase(d) {
+    var m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 18 * 60 + 46 || m < 5 * 60 + 31) return 'night';
+    if (m >= 17 * 60) return 'sunset';
+    if (m >= 10 * 60) return 'noon';
+    if (m >= 6 * 60) return 'morning';
+    return 'dawn';
+  }
   // Keep the clock current: refresh at the start of each new minute.
   (function tick() {
     setTimeout(function () { header(null); tick(); }, 60000 - (Date.now() % 60000) + 50);   // greeting, date, time, day/night photo
