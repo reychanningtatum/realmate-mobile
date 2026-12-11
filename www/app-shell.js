@@ -285,6 +285,11 @@
       // Feed stayed on the profile. replace() touches only this frame and adds no
       // history entry.
       if (curFrame && onSubpage(curFrame)) { try { curFrame.contentWindow.location.replace(TABS[tab]); } catch (e) {} return; }
+      // Portal with the Match Engine open: leave it for the top of Live Market
+      // (livemarket.js rmPortalLeaveMatchToMarket, 2026-12-11).
+      if (tab === 'portal') {
+        try { if (curFrame && curFrame.contentWindow.rmPortalLeaveMatchToMarket && curFrame.contentWindow.rmPortalLeaveMatchToMarket()) return; } catch (e) {}
+      }
       scrollFrameTop(tab); return;
       }
     }

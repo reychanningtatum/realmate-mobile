@@ -4115,10 +4115,9 @@ function onMatchTitleClick() {
 }
 window.onMatchTitleClick = onMatchTitleClick;
 
-function exitMatchView() {
-    // Opened from another tab/page (Profile → AI Matches badge)? Back returns there.
-    let _ret = null;
-    try { _ret = JSON.parse(sessionStorage.getItem('rm_matchCtx') || 'null'); } catch (e) {}
+// Hides the Match Engine and shows the Portal list again (shared by Back —
+// exitMatchView — and the Portal button — portalHome).
+function _closeMatchView() {
     localStorage.removeItem('matchQuery');
     localStorage.removeItem('matchResults');
     sessionStorage.removeItem('rm_matchCtx');
@@ -4130,6 +4129,17 @@ function exitMatchView() {
     const topWrap = document.querySelector('.top-fixed-wrap');
     if (topWrap) topWrap.style.display = '';
     syncTopPadding();
+}
+function _matchViewOpen() {
+    const mv = document.getElementById('matchView');
+    return !!(mv && mv.style.display !== 'none');
+}
+
+function exitMatchView() {
+    // Opened from another tab/page (Profile → AI Matches badge)? Back returns there.
+    let _ret = null;
+    try { _ret = JSON.parse(sessionStorage.getItem('rm_matchCtx') || 'null'); } catch (e) {}
+    _closeMatchView();
     // The ledger's cards were only HIDDEN while the match view was up (not
     // destroyed), so return to the EXACT post the engine was opened from WITHOUT
     // re-fetching (a silent loadLedger re-rendered the grid and, on any data shift,
@@ -4854,7 +4864,23 @@ function _navType() {
 // Tapping the Portal nav while ALREADY on the Portal: smooth-scroll the active
 // tab to the very top (no reload, tab preserved) and drop any saved scroll so it
 // can't pull us back down. Cross-page Portal taps land here via init() instead.
+// Tapping Portal while the Match Engine is open: leave the engine and land on
+// the TOP of Live Market (user, 2026-12-11) — not back on the post it was
+// opened from (that is Back's job). Returns true when it did so. Used by the
+// web Portal button (portalHome) and the app's Portal tab (app-shell.js).
+function rmPortalLeaveMatchToMarket() {
+    if (!_matchViewOpen()) return false;
+    _closeMatchView();
+    window._matchReturnCardId = null;
+    try { sessionStorage.removeItem(RM_SCROLL_KEY); } catch (e) {}
+    const market = document.querySelector('.seg-tab[data-seg="MARKET"]');
+    if (market) selectSegTab(market);   // Live Market, scrolled to the top
+    return true;
+}
+window.rmPortalLeaveMatchToMarket = rmPortalLeaveMatchToMarket;
+
 function portalHome() {
+    if (rmPortalLeaveMatchToMarket()) return;
     try { sessionStorage.removeItem(RM_SCROLL_KEY); } catch (e) {}
     const sc = _activeScroller();
     if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
