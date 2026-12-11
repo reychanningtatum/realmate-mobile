@@ -324,7 +324,24 @@
   // --------------------------------------------------------------------------
   // extract(text) → resolved locality records in first-mention order.
   // --------------------------------------------------------------------------
+  // A place named only as a VIEW is not where the property is (user, 2026-12-11:
+  // a Makati unit with "Super nice view of Makati Skyline, Forbes Park, … BGC"
+  // was filed under BGC; "View: BGC, Amenities" on a Pasig unit too). A view
+  // clause — "view(s) of …", "view: …", "overlooking …" — is skipped up to the end
+  // of its line or sentence. If the post names no place outside such a clause,
+  // its view places are still used, exactly as before.
+  const VIEW_CLAUSE = /\b(?:views?\s*(?:of\b|:|-|\u2013)|overlooking\b)[^\n.;]*/gi;
   function extract(text) {
+    const all = (text || '');
+    if (!all) return [];
+    const outside = all.replace(VIEW_CLAUSE, ' ');
+    if (outside !== all) {
+      const res = _extract(outside);
+      if (res.length) return res;
+    }
+    return _extract(all);
+  }
+  function _extract(text) {
     const raw = (text || '');
     if (!raw) return [];
     SCAN.lastIndex = 0;
