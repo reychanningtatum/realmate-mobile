@@ -45,6 +45,7 @@
     if (/objectionable|forum_filter/i.test(t)) return 'Please remove offensive words before posting.';
     if (/not allowed|42501/i.test(t)) return 'Only signed-in members can use the Forum.';
     if (/not found/i.test(t)) return 'That post is no longer available.';
+    if (/bad image|forum_image/i.test(t)) return 'That photo could not be used. Please choose another.';
     return 'Something went wrong. Please try again.';
   }
   const anonOn = () => { try { return localStorage.getItem(ANON_KEY) === '1'; } catch (e) { return false; } };
@@ -96,6 +97,9 @@
       : `<span class="fm-name">${name}</span>`;
     return nameHtml + tag;
   }
+  // Only photos from our own storage are shown (the server also refuses others).
+  const PHOTO_BASE = String(window.RM_ENV.url || '').replace(/\/$/, '') + '/storage/v1/object/public/images/forum/';
+  const ownPhoto = (u) => typeof u === 'string' && u.indexOf(PHOTO_BASE) === 0 && !/["'<>\s]/.test(u);
   function commentHtml(c, postId) {
     const mine = st.myComments.has(c.id);
     return `<div class="fm-cm${c.parent_id ? ' fm-cm-reply' : ''}" id="fmc-${c.id}">
@@ -130,7 +134,7 @@
       </div>
       ${p.subject ? `<div class="fm-post-subject">${esc(p.subject)}</div>` : ''}
       <div class="fm-post-text">${esc(p.content)}</div>
-      ${p.image_url ? `<img class="fm-post-img" src="${esc(p.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      ${ownPhoto(p.image_url) ? `<img class="fm-post-img" src="${esc(p.image_url)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
       <div class="fm-post-actions">
         <button type="button" class="fm-act${liked ? ' liked' : ''}" onclick="fmLike(${p.id})"><i class="${liked ? 'fas' : 'far'} fa-heart"></i> ${nl || ''} <span>Like</span></button>
         <button type="button" class="fm-act" onclick="fmToggleComments(${p.id})"><i class="far fa-comment"></i> ${cms.length || ''} <span>Comment${cms.length === 1 ? '' : 's'}</span></button>
@@ -180,12 +184,34 @@
     if (on) document.getElementById('fmAliasName').textContent = (await ensureAlias()) || 'your alias';
     document.querySelectorAll('.fm-cm-input').forEach(t => { t.placeholder = on ? 'Comment anonymously…' : 'Write a comment…'; });
   };
+  function reencodePhoto(file, maxPx) {
+    const max = maxPx || 1600;
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        c.toBlob(b => resolve(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : null), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
   window.fmPickPhoto = async function (ev) {
     const f = ev.target.files && ev.target.files[0];
     ev.target.value = '';
     if (!f || !/^image\//.test(f.type)) return;
-    try { st.photo = (typeof compressImage === 'function') ? await compressImage(f, { maxPx: 1600, forceJpeg: true }) : f; }
-    catch (e) { st.photo = f; }
+    // ALWAYS redraw the photo: a fresh JPEG carries no hidden data (GPS
+    // location, camera, date) that could reveal an anonymous poster. If it
+    // can't be redrawn, the photo is refused — the original file is never sent.
+    st.photo = await reencodePhoto(f);
+    if (!st.photo) { toast('That photo could not be used. Please choose another.', 'error'); return; }
     const img = document.getElementById('fmPhotoImg');
     img.src = URL.createObjectURL(st.photo);
     document.getElementById('fmPhotoPreview').style.display = '';
