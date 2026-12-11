@@ -747,7 +747,9 @@ async function openConversation(convId) {
     const container = document.getElementById('chatMessages');
     container.innerHTML = '';
 
-    const msgs = await chatGet('messages', `select=*&conversation_id=eq.${convId}&order=created_at.asc`);
+    let msgs = await chatGet('messages', `select=*&conversation_id=eq.${convId}&order=created_at.asc`);
+    // A chat I deleted and reopened via startConversation: only what came after.
+    if (conv.deletedAt) msgs = msgs.filter(m => new Date(m.created_at) > new Date(conv.deletedAt));
 
     if (activeConversationId !== convId) return;
 
@@ -1499,19 +1501,93 @@ function searchNewChatUsers(v) {
     searchNewChatUsers._t = setTimeout(() => loadAllUsers(v), 300);
 }
 
+// The ONE place a chat is created. Before creating, it asks the SERVER whether
+// a one-to-one chat with this person already exists — the local list is not
+// enough: it leaves out chats you deleted (until a newer message arrives) and
+// chats whose profile fetch failed, and creating from it made a SECOND chat
+// with the same person (2026-12-11, staging Eris ↔ Reychan). If the server
+// can't be asked, nothing is created. One start per person at a time.
+const _chatStarting = {};
+async function _chatStrictGet(table, query) {
+    try {
+        const r = await fetch(`${CHAT_URL}/rest/v1/${table}?${query}`, { headers: _chatHeaders() });
+        if (!r.ok) return null;
+        const d = await r.json();
+        return Array.isArray(d) ? d : null;
+    } catch (e) { return null; }
+}
+// Picks the existing one-to-one chat between me and otherId from participant
+// rows: my rows (conversation_id, deleted_at) and every row of those chats.
+// Exactly two members, me and them. Prefers one the list already shows, then
+// one I haven't deleted, then the newest. Returns { id, deletedAt } or null.
+function _chatFindOneToOne(myRows, allRows, meId, otherId, listedIds) {
+    const members = {};
+    (allRows || []).forEach(p => { (members[p.conversation_id] = members[p.conversation_id] || new Set()).add(p.user_id); });
+    const found = (myRows || []).filter(r => {
+        const m = members[r.conversation_id];
+        return m && m.size === 2 && m.has(meId) && m.has(otherId);
+    });
+    if (!found.length) return null;
+    const rank = r => (listedIds && listedIds.has(r.conversation_id) ? 2 : 0) + (r.deleted_at ? 0 : 1);
+    found.sort((a, b) => rank(b) - rank(a));
+    return { id: found[0].conversation_id, deletedAt: found[0].deleted_at || null };
+}
+
 async function startConversation(userId) {
     const existing = conversations.find(c => c.otherUser && c.otherUser.id === userId);
     if (existing) { closeNewChatModal(); await openConversation(existing.id); return; }
+    if (_chatStarting[userId]) return;
+    _chatStarting[userId] = true;
+    try {
+        const myRows = await _chatStrictGet('conversation_participants', `select=conversation_id,deleted_at&user_id=eq.${currentUser.id}`);
+        if (!myRows) { showToast('Could not open the chat. Please try again.', 'error'); return; }
+        let found = null;
+        if (myRows.length) {
+            const idStr = myRows.map(r => `"${r.conversation_id}"`).join(',');
+            const allRows = await _chatStrictGet('conversation_participants', `select=conversation_id,user_id&conversation_id=in.(${idStr})`);
+            if (!allRows) { showToast('Could not open the chat. Please try again.', 'error'); return; }
+            found = _chatFindOneToOne(myRows, allRows, currentUser.id, userId, new Set(conversations.map(c => c.id)));
+        }
+        if (found) {
+            closeNewChatModal();
+            await loadConversations();
+            if (!conversations.some(c => c.id === found.id)) {
+                // Deleted on my side (no newer message yet): open the SAME chat,
+                // showing only messages after my delete.
+                const profs = await _chatStrictGet('profiles', `select=id,full_name,avatar_url,job_title,last_seen,show_active_status&id=eq.${userId}`);
+                const prof = profs && profs[0];
+                if (!prof) { showToast('Could not open the chat. Please try again.', 'error'); return; }
+                conversations.unshift({
+                    id: found.id,
+                    otherUser: {
+                        id: prof.id,
+                        name: prof.full_name || 'Unknown',
+                        image: _chatAvatarFor(prof.full_name, prof.avatar_url),
+                        job: _chatValidPosition(prof.job_title),
+                        last_seen: prof.last_seen,
+                        show_active_status: prof.show_active_status !== false
+                    },
+                    lastMessage: null,
+                    unreadCount: 0,
+                    deletedAt: found.deletedAt
+                });
+            }
+            await openConversation(found.id);
+            return;
+        }
 
-    const conv = await chatInsert('conversations', { created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
-    if (!conv) { showToast('Failed to create conversation. Please try again.', 'error'); return; }
+        const conv = await chatInsert('conversations', { created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+        if (!conv) { showToast('Failed to create conversation. Please try again.', 'error'); return; }
 
-    await chatInsert('conversation_participants', { conversation_id: conv.id, user_id: currentUser.id });
-    await chatInsert('conversation_participants', { conversation_id: conv.id, user_id: userId });
+        await chatInsert('conversation_participants', { conversation_id: conv.id, user_id: currentUser.id });
+        await chatInsert('conversation_participants', { conversation_id: conv.id, user_id: userId });
 
-    closeNewChatModal();
-    await loadConversations();
-    await openConversation(conv.id);
+        closeNewChatModal();
+        await loadConversations();
+        await openConversation(conv.id);
+    } finally {
+        delete _chatStarting[userId];
+    }
 }
 
 // ===== MESSAGE SEARCH =====
