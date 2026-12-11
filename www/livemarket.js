@@ -650,37 +650,7 @@ async function togglePin(listingId, btn) {
 // can't move out from under it. overflow:hidden stops wheel/programmatic scroll;
 // the non-passive touchmove blocker stops iOS touch/momentum scroll (except
 // inside the menu itself, in case it ever needs to scroll). Restored on close.
-// ONE page-scroll lock for everything that covers the page (2026-12-09: shared by
-// the post menu sheet, Post a Listing / Edit Post and Edit Profile — user: "the back
-// should not be scrollable"). Each open cover registers the area INSIDE it that may
-// still scroll; every other scroll gesture is cancelled.
-// Prevent scrolling by cancelling the scroll GESTURES, not by toggling
-// overflow:hidden on <html>/<body>. Toggling overflow on a scrolled page
-// reflows the sticky top bar, nudging it down when the sheet opens on the
-// topmost post. Blocking touchmove (mobile) + wheel (desktop) locks the page
-// without any layout change.
-const _rmScrollLocks = {};   // cover name → selector of the area inside it that may scroll
-function _rmBlockPageScroll(ev) {
-    const t = ev.target;
-    if (t && t.closest) {
-        for (const k in _rmScrollLocks) if (t.closest(_rmScrollLocks[k])) return;
-    }
-    if (ev.cancelable) ev.preventDefault();
-}
-function rmLockPageScroll(name, allowSelector) {
-    const first = !Object.keys(_rmScrollLocks).length;
-    _rmScrollLocks[name] = allowSelector;
-    if (!first) return;
-    document.addEventListener('touchmove', _rmBlockPageScroll, { passive: false });
-    document.addEventListener('wheel', _rmBlockPageScroll, { passive: false });
-}
-function rmUnlockPageScroll(name) {
-    if (!(name in _rmScrollLocks)) return;
-    delete _rmScrollLocks[name];
-    if (Object.keys(_rmScrollLocks).length) return;
-    document.removeEventListener('touchmove', _rmBlockPageScroll, { passive: false });
-    document.removeEventListener('wheel', _rmBlockPageScroll, { passive: false });
-}
+// The shared lock (rmLockPageScroll / rmUnlockPageScroll) lives in page-scroll-lock.js.
 // The post menu sheet: scrolling inside the menu itself is still allowed.
 function _lcLockScroll() { rmLockPageScroll('lcMenu', '.lc-menu'); }
 function _lcUnlockScroll() { rmUnlockPageScroll('lcMenu'); }

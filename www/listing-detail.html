@@ -292,7 +292,7 @@
     .ld-modal-x{ width:34px; height:34px; border-radius:9px; border:none; background:transparent; color:#94a3b8; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background .15s,color .15s; flex-shrink:0; }
     .ld-modal-x:hover{ background:#f1f5f9; color:var(--ld-text); }
     html[data-theme="dark"] .ld-modal-x:hover{ background:#1a2434; color:#fff; }
-    .ld-modal-body{ padding:16px 20px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    .ld-modal-body{ padding:16px 20px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
     .ld-raw-text{ margin:0; font-family:'Inter',sans-serif; font-size:14px; line-height:1.6; color:var(--ld-text); white-space:pre-wrap; overflow-wrap:break-word; background:#f8fafc; border:1px solid var(--ld-border); border-radius:12px; padding:15px 16px; user-select:text; -webkit-user-select:text; }
     html[data-theme="dark"] .ld-raw-text{ background:#0f172a; }
     .ld-modal-foot{ display:flex; gap:10px; padding:14px 20px 18px; border-top:1px solid var(--ld-border); flex-shrink:0; }
@@ -404,6 +404,7 @@
 <script src="developers.js?v=36"></script>
 <script src="rm-track.js?v=20261019e"></script>
 <script src="match-alert.js?v=20261102d"></script>
+<script src="page-scroll-lock.js?v=20261211a"></script>
 <script src="notif-badge.js?v=20261211a"></script>
 <script>
 const _sb = supabase.createClient(window.RM_ENV.url, window.RM_ENV.anonKey);
@@ -1483,12 +1484,12 @@ function openCopyModal(){
   const m = document.getElementById('ldCopyModal');
   m.style.display = 'flex';
   requestAnimationFrame(()=>m.classList.add('show'));
-  document.body.style.overflow = 'hidden';
+  rmLockPageScroll('ldCopy', '#ldCopyModal .ld-modal-body');   // the page behind stays still (only the text scrolls)
 }
 function closeCopyModal(){
   const m = document.getElementById('ldCopyModal'); if(!m) return;
   m.classList.remove('show');
-  document.body.style.overflow = '';
+  rmUnlockPageScroll('ldCopy');
   setTimeout(()=>{ m.style.display = 'none'; }, 220);
 }
 async function copyOriginalText(){
