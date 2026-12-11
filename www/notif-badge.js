@@ -92,6 +92,7 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
             }
             .nav-badge--row { top: 50%; right: 10px; transform: translateY(-50%); }
             .nav-badge--corner { top: 2px; right: 50%; transform: translateX(calc(50% + 8px)); }
+            .nav-badge--inline { position: static; transform: none; margin-left: 7px; flex: 0 0 auto; }
             /* Mobile-only fix: the badge is a plain <span>, and the
                pre-existing ".mob-nav-item span" rule (home.css, styles the
                "Chat"/"Notifications" nav labels) unintentionally matches it
@@ -137,12 +138,25 @@ window.RM_RETIRED_NOTIF_TYPES = ['post_like', 'post_share', 'comment', 'comment_
             wrapper.appendChild(createNavBadge(label, 'global-notif-badge', 'nav-badge--row'));
         }
 
-        // Mobile bottom nav bell
-        const mobileBell = document.querySelector('.mob-nav-item [class*="fa-bell"]');
-        if (mobileBell) {
-            const wrapper = mobileBell.parentElement;
-            wrapper.style.position = 'relative';
-            wrapper.appendChild(createNavBadge(label, 'global-notif-badge', 'nav-badge--corner'));
+        // Notifications left the bottom navbar for the Forum (2026-12-11) and now
+        // sits in the Me menu: the count shows on that menu row AND on the Me
+        // avatar, so a new offer or notice is never missed.
+        const menuBell = document.querySelector('.mob-nav-menu [class*="fa-bell"]');
+        if (menuBell) {
+            menuBell.parentElement.appendChild(createNavBadge(label, 'global-notif-badge', 'nav-badge--inline'));
+            const me = menuBell.closest('.mob-nav-avatar-wrap');
+            if (me) {
+                me.style.position = 'relative';
+                me.appendChild(createNavBadge(label, 'global-notif-badge', 'nav-badge--corner'));
+            }
+        } else {
+            // A navbar that still has its own bell button (older page copies).
+            const mobileBell = document.querySelector('.mob-nav-item [class*="fa-bell"]');
+            if (mobileBell) {
+                const wrapper = mobileBell.parentElement;
+                wrapper.style.position = 'relative';
+                wrapper.appendChild(createNavBadge(label, 'global-notif-badge', 'nav-badge--corner'));
+            }
         }
     }
 

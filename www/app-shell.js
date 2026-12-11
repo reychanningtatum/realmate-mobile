@@ -13,7 +13,8 @@
     home: 'home-dashboard.html',
     chat: 'chat.html',
     portal: 'livemarket.html',
-    notifications: 'notifications.html',
+    notifications: 'notifications.html',   // no navbar button since 2026-12-11 (Me menu → rmNotifications); push taps still open it
+    forum: 'forum.html',
     me: 'dashboard.html'
   };
 
@@ -447,6 +448,13 @@
     var f = frames[current];
     if (onSubpage(f)) { try { f.contentWindow.history.back(); return; } catch (e) {} }
     go(prevTab && TABS[prevTab] ? prevTab : 'home');
+  };
+  // Me menu → Notifications (it left the navbar for the Forum, 2026-12-11). Opens
+  // the existing notifications tab, so push-tap routing keeps working unchanged.
+  window.rmNotifications = function () {
+    var menu = document.getElementById('navMenu');
+    if (menu) menu.classList.remove('open');
+    go('notifications');
   };
   window.rmMe = function (url) {
     var menu = document.getElementById('navMenu');

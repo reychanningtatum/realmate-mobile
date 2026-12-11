@@ -515,6 +515,27 @@ async function loadBlockedUsers(){
   if(!list.length){ el.innerHTML='<div class="blocked-empty">You haven’t blocked anyone.</div>'; return; }
   el.innerHTML=list.map(function(b){ var nm=b.blocked_name||b.blocked_id; return '<div class="blocked-row"><span class="blocked-name">'+_rmbrEsc(nm)+'</span><button class="settings-btn blocked-unblock" onclick="unblockBlockedUser(\''+b.blocked_id+'\',\''+_rmbrEsc(String(nm)).replace(/'/g,"\\'")+'\')">Unblock</button></div>'; }).join('');
 }
+/* ── Forum: anonymous authors I blocked (2026-12-11). Shown by alias only — the
+   server never tells the blocker who it is. ── */
+async function loadForumAuthorBlocks(){
+  const el=document.getElementById('forumAuthorBlocksList'); if(!el) return;
+  let rows=[];
+  try{ const r=await _supabase.from('forum_author_blocks').select('id,alias,created_at').order('created_at',{ascending:false}); rows=r.data||[]; }catch(e){}
+  if(!rows.length){ el.innerHTML='<div class="blocked-empty">You haven’t blocked any anonymous authors.</div>'; return; }
+  el.innerHTML=rows.map(function(b){ return '<div class="blocked-row"><span class="blocked-name"><i class="fas fa-user-secret"></i> '+_rmbrEsc(b.alias)+'</span><button class="settings-btn blocked-unblock" data-id="'+Number(b.id)+'" onclick="unblockForumAuthor(this)">Unblock</button></div>'; }).join('');
+}
+async function unblockForumAuthor(btn){
+  const id=Number(btn.getAttribute('data-id')); if(!id) return;
+  if(typeof RMBR!=='undefined' && typeof RMBR.confirm==='function'){
+    const go=await RMBR.confirm({ title:'Unblock this author?', body:'You’ll see their anonymous Forum posts again.', confirmLabel:'Unblock', icon:'fa-user-check' });
+    if(!go) return;
+  }
+  const { data, error }=await _supabase.rpc('forum_unblock_author',{ p_block_id:id });
+  if(!error && data){ showSettingsNotificationToast('Author unblocked.','success'); loadForumAuthorBlocks(); }
+  else showSettingsNotificationToast('Could not unblock. Please try again.','error');
+}
+document.addEventListener('DOMContentLoaded', function(){ setTimeout(loadForumAuthorBlocks, 900); });
+
 async function unblockBlockedUser(id, name){
   if(!window.RMBR) return;
   // Confirmation FIRST (never unblock on a single tap). Clearly names the user.
@@ -533,14 +554,15 @@ async function unblockBlockedUser(id, name){
   if(ok){ showSettingsNotificationToast('User unblocked.','success'); loadBlockedUsers(); }
   else { showSettingsNotificationToast('Could not unblock. Please try again.','error'); }
 }
-/* ── Hidden listings (individually hidden items — undo lives ONLY here). Rows for
-   posts from the retired Feed are not shown. ── */
+/* ── Hidden listings and Forum posts/comments (individually hidden items — undo
+   lives ONLY here). ── */
 async function loadBlockedPosts(){
   const el=document.getElementById('blockedPostsList'); if(!el||!window.RMBR||!RMBR.listBlockedPosts) return;
-  const list=(await RMBR.listBlockedPosts()).filter(function(b){ return b.content_type==='listing'; });
-  if(!list.length){ el.innerHTML='<div class="blocked-empty">You haven’t hidden any listings.</div>'; return; }
+  const KIND={ listing:'Listing', post:'Forum post', comment:'Forum comment' };
+  const list=(await RMBR.listBlockedPosts()).filter(function(b){ return !!KIND[b.content_type]; });
+  if(!list.length){ el.innerHTML='<div class="blocked-empty">You haven’t hidden anything.</div>'; return; }
   el.innerHTML=list.map(function(b){
-    const kind='Listing';
+    const kind=KIND[b.content_type];
     const label=b.content_label?_rmbrEsc(b.content_label):(kind+' '+_rmbrEsc(b.content_id));
     return '<div class="blocked-row"><span class="blocked-name"><strong>'+kind+'</strong> · '+label+'</span><button class="settings-btn blocked-unblock" onclick="unblockBlockedPost(\''+_rmbrEsc(b.content_type)+'\',\''+_rmbrEsc(b.content_id)+'\')">Unhide</button></div>';
   }).join('');
@@ -548,7 +570,7 @@ async function loadBlockedPosts(){
 async function unblockBlockedPost(type, id){
   if(!window.RMBR||!RMBR.unblockPost) return;
   const ok=await RMBR.unblockPost(type, id);
-  if(ok){ showSettingsNotificationToast('Listing unhidden.','success'); loadBlockedPosts(); }
+  if(ok){ showSettingsNotificationToast(type==='listing'?'Listing unhidden.':'Unhidden.','success'); loadBlockedPosts(); }
   else { showSettingsNotificationToast('Could not unhide. Please try again.','error'); }
 }
 document.addEventListener('rmbr:ready', loadBlockedUsers);

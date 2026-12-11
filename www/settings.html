@@ -28,6 +28,7 @@
   <div class="brand">
     <img src="images/realmate2.png" onclick="location.href='home-dashboard.html'">
   </div>
+  <div class="nav-item" onclick="location.href=\'notifications.html\'"><i class="fas fa-bell"></i> <span>Notifications</span></div>
   <div class="nav-item" onclick="openCustomerService()"><i class="fas fa-headset"></i> <span>Customer Service</span></div>
   <div class="nav-item" onclick="openFeedback()"><i class="fas fa-comment-dots"></i> <span>Feedback</span></div>
   <div class="nav-item" onclick="location.href='settings.html'"><i class="fas fa-cog"></i> <span>Settings</span></div>
@@ -228,8 +229,14 @@
         </div>
 
         <div class="settings-card">
-            <div class="settings-card-title"><i class="fas fa-eye-slash" style="color: var(--primary);"></i> Hidden Listings</div>
-            <p class="settings-card-sub">Individual listings you've hidden. The owner stays visible — unhide here to see the listing again.</p>
+            <div class="settings-card-title"><i class="fas fa-user-secret" style="color: var(--primary);"></i> Blocked Anonymous Authors</div>
+            <p class="settings-card-sub">Anonymous Forum authors you blocked. You only ever see their alias.</p>
+            <div id="forumAuthorBlocksList" class="blocked-list"><div class="blocked-empty">Loading…</div></div>
+        </div>
+
+        <div class="settings-card">
+            <div class="settings-card-title"><i class="fas fa-eye-slash" style="color: var(--primary);"></i> Hidden Listings &amp; Posts</div>
+            <p class="settings-card-sub">Listings and Forum posts you've hidden. The author stays visible — unhide here to see it again.</p>
             <div id="blockedPostsList" class="blocked-list"><div class="blocked-empty">Loading…</div></div>
         </div>
 
@@ -297,25 +304,26 @@
 <script src="block-report.js?v=20261030f"></script>
 <script src="auth-guard.js?v=20261102b"></script>
 <script src="profile-live.js?v=20261103a"></script>
-<script src="settings.js?v=20261211b"></script>
+<script src="settings.js?v=20261211c"></script>
 <script src="rm-youtube.js?v=20261030a"></script>
-<script src="home-video-settings.js?v=20261211b"></script>
+<script src="home-video-settings.js?v=20261211c"></script>
 <script src="location-engine.js?v=20261211a"></script>
 <script src="match-engine.js?v=20261102i"></script>
 <script src="visibility.js?v=20261002a"></script>
 <script src="match-alert.js?v=20261102d"></script>
-<script src="notif-badge.js?v=20261211a"></script>
+<script src="notif-badge.js?v=20261211b"></script>
 <!-- Mobile Bottom Navigation -->
 <nav class="mobile-bottom-nav">
   <a class="mob-nav-item" href="home-dashboard.html"><i class="fas fa-house"></i><span>Home</span></a>
   <a class="mob-nav-item" href="chat.html"><i class="fas fa-comment-dots"></i><span>Chat</span></a>
   <a class="mob-nav-item mob-nav-center" href="livemarket.html"><i class="fas fa-globe"></i><span>Portal</span></a>
-  <a class="mob-nav-item" href="notifications.html"><i class="fas fa-bell"></i><span>Notifications</span></a>
+  <a class="mob-nav-item" href="forum.html"><i class="fas fa-bullhorn"></i><span>Forum</span></a>
   <div class="mob-nav-item mob-nav-avatar-wrap" onclick="toggleNavMenu(event)">
     <div class="mob-nav-avatar" id="navAvatar"><i class="fas fa-user-tie" style="font-size:13px;"></i></div>
     <span>Me</span>
     <div class="mob-nav-menu" id="navMenu">
       <a href="dashboard.html"><i class="fas fa-user-tie"></i> Profile</a>
+      <a href="notifications.html"><i class="fas fa-bell"></i> Notifications</a>
       <a href="analytics.html" style="display:none"><i class="fas fa-chart-area"></i> Analytics</a>
       <a href="#" onclick="event.preventDefault(); openCustomerService()"><i class="fas fa-headset"></i> Customer Service</a>
       <a href="#" onclick="event.preventDefault(); openFeedback()"><i class="fas fa-comment-dots"></i> Feedback</a>
