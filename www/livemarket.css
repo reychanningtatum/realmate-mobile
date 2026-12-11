@@ -596,15 +596,18 @@ html[data-theme="dark"] .location-wrap.active select {
   cursor: pointer; transition: all 0.15s; font-family: inherit;
   white-space: nowrap;
 }
-.chip:hover { border-color: var(--primary); color: var(--primary); }
+/* Filter chip hover looks are for a real mouse ONLY (2026-12-11): on iPhone the
+   first tap could land as a sticky "hover" (green outline, no results) and a
+   second tap was needed to select the chip. */
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--primary); color: var(--primary); } }
 .chip.active { background: var(--primary); border-color: var(--primary); color: white; box-shadow: 0 2px 8px rgba(50,205,50,0.2); }
 
 .chip.chip-match { border-color: rgba(50,205,50,0.3); color: #32cd32; background: linear-gradient(135deg, #0f172a, #1e3a5f); }
-.chip.chip-match:hover { background: linear-gradient(135deg, #0f172a, #16a34a); color: #fff; border-color: #32cd32; }
+@media (hover: hover) and (pointer: fine) { .chip.chip-match:hover { background: linear-gradient(135deg, #0f172a, #16a34a); color: #fff; border-color: #32cd32; } }
 .chip.chip-match.active { background: linear-gradient(135deg, #0f172a, #16a34a) !important; border-color: #32cd32 !important; color: #fff !important; box-shadow: 0 0 12px rgba(50,205,50,0.3); }
 
 .chip-mine { border-color: #86efac; color: #16a34a; }
-.chip-mine:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+@media (hover: hover) and (pointer: fine) { .chip-mine:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); } }
 .chip-mine.active { background: var(--primary); border-color: var(--primary); color: white; }
 
 .my-listings-subfilter {
@@ -615,14 +618,14 @@ html[data-theme="dark"] .location-wrap.active select {
   font-size: 12px; padding: 7px 16px;
   background: white; border-color: var(--border); color: var(--text-sub);
 }
-.chip-sub:hover { border-color: var(--primary); color: var(--primary); }
+@media (hover: hover) and (pointer: fine) { .chip-sub:hover { border-color: var(--primary); color: var(--primary); } }
 .chip-sub.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 6px rgba(50,205,50,0.2); }
 
 html[data-theme="dark"] .my-listings-subfilter { background: rgba(50,205,50,0.08); }
 html[data-theme="dark"] .chip-sub { background: #1e293b; border-color: #334155; color: #86efac; }
 html[data-theme="dark"] .chip-sub.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 html[data-theme="dark"] .chip { background: #1e293b; color: #94a3b8; border-color: #334155; }
-html[data-theme="dark"] .chip:hover { background: #243044; color: #cbd5e1; }
+@media (hover: hover) and (pointer: fine) { html[data-theme="dark"] .chip:hover { background: #243044; color: #cbd5e1; } }
 html[data-theme="dark"] .chip.active { background: rgba(50,205,50,0.15); color: #32cd32; border-color: #32cd32; }
 
 /* Pinned = an INDEPENDENT toggle (leftmost), separated from the category chips by
