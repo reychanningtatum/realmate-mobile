@@ -60,7 +60,7 @@ html.rm-embedded .hd { padding-bottom: 24px; }
 .hd-hero-top { display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 1; }
 .hd-logo { height: 26px; width: auto; }
 .hd-greet, .hd-sub, .hd-date { text-shadow: var(--hd-glow); }
-/* Night (6:46 PM – 5:30 AM since 2026-12-10): the night skyline under a soft dark fade, white text. */
+/* Night (6:00 PM – 6:59 PM since 2026-12-12): the night skyline under a soft dark fade, white text. */
 .hd-hero.hd-night {
   --hd-ink: #ffffff;
   --hd-sub: rgba(255, 255, 255, .86);
@@ -74,7 +74,22 @@ html.rm-embedded .hd { padding-bottom: 24px; }
     url("images/home-cover-night.jpg") center 35% / cover no-repeat,
     #0b1630;
 }
-/* Sunset (5:00 PM – 6:45 PM since 2026-12-10; class name kept): the sunset skyline under a soft warm-dark
+/* Midnight (7:00 PM – 5:30 AM, user 2026-12-12): the golden-lights night skyline, same
+   dark fade and white text as Night. */
+.hd-hero.hd-midnight {
+  --hd-ink: #ffffff;
+  --hd-sub: rgba(255, 255, 255, .86);
+  --hd-veil-top: rgba(6, 12, 28, .55);
+  --hd-veil-mid: rgba(6, 12, 28, .32);
+  --hd-veil-bot: rgba(6, 12, 28, .05);
+  --hd-glow: 0 0 10px rgba(0, 0, 0, .55), 0 0 2px rgba(0, 0, 0, .45);
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, var(--hd-veil-top) 0%, var(--hd-veil-mid) 60%, var(--hd-veil-bot) 100%),
+    url("images/home-cover-midnight.jpg") center 40% / cover no-repeat,
+    #0b1630;
+}
+/* Sunset (5:00 PM – 5:59 PM since 2026-12-12; class name kept): the sunset skyline under a soft warm-dark
    fade at the top, white text (the sky behind the greeting is mid-tone). */
 .hd-hero.hd-afternoon {
   --hd-ink: #ffffff;

@@ -100,15 +100,17 @@
     el.innerHTML = '<span class="hd-date-day">' + d.toLocaleDateString('en-US', { weekday: 'long' }) +
       ' · <span class="hd-date-time">' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</span></span>' +
       '<span class="hd-date-full">' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</span>';
-    // Cover photo by time of day (user, 2026-12-10), ONE rule — coverPhase(d):
-    //   night   6:46 PM – 5:30 AM (night skyline)
+    // Cover photo by time of day (user, 2026-12-10; night split 2026-12-12), ONE rule — coverPhase(d):
+    //   midnight 7:00 PM – 5:30 AM (golden-lights night skyline, home-cover-midnight.jpg)
+    //   night   6:00 PM – 6:59 PM (the earlier night skyline)
     //   dawn    5:31 AM – 5:59 AM (dawn skyline)
     //   morning 6:00 AM – 9:59 AM (morning photo, the default)
     //   noon   10:00 AM – 4:59 PM (bright noon skyline; also covers 4–5 PM until sunset)
-    //   sunset  5:00 PM – 6:45 PM (sunset skyline)
+    //   sunset  5:00 PM – 5:59 PM (sunset skyline)
     var hero = document.querySelector('.hd-hero');
     if (hero) {
       var ph = coverPhase(d);
+      hero.classList.toggle('hd-midnight', ph === 'midnight');
       hero.classList.toggle('hd-night', ph === 'night');
       hero.classList.toggle('hd-afternoon', ph === 'sunset');
       hero.classList.toggle('hd-noon', ph === 'noon');
@@ -117,7 +119,8 @@
   }
   function coverPhase(d) {
     var m = d.getHours() * 60 + d.getMinutes();
-    if (m >= 18 * 60 + 46 || m < 5 * 60 + 31) return 'night';
+    if (m >= 19 * 60 || m < 5 * 60 + 31) return 'midnight';
+    if (m >= 18 * 60) return 'night';
     if (m >= 17 * 60) return 'sunset';
     if (m >= 10 * 60) return 'noon';
     if (m >= 6 * 60) return 'morning';
