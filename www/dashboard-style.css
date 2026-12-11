@@ -114,7 +114,9 @@ h1, h2, h3 { font-family: 'Playfair Display', serif; margin: 0; }
    ========================================= */
 .profile-layout {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);   /* realmates side column removed 2026-12-11 */
+    /* About | listings | matching empty column, so the listings sit centred under the
+       profile header (realmates side column removed 2026-12-11; centred 2026-12-11). */
+    grid-template-columns: 240px minmax(0, 1fr) 240px;
     gap: 24px;
     max-width: 1160px;
     margin: 0 auto;
