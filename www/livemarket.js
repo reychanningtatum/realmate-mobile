@@ -523,10 +523,7 @@ function avatarFallback(name) {
 // truth, so a stale device can never win. A realtime subscription keeps every
 // device in sync with no refresh and no polling.
 //   Requires pinned-listings-migration.sql.
-let _pinnedIds = (function () {
-    try { return new Set(JSON.parse(localStorage.getItem('rm_pinned') || '[]').map(String)); }
-    catch { return new Set(); }
-})();
+let _pinnedIds = rmPinsCacheRead();   // pins-store.js
 let _pinUserId = null;
 let _pinsChannel = null;
 
@@ -535,9 +532,7 @@ let _pinsChannel = null;
 // first paint, then corrected by the backend fetch.
 function getPinnedIds() { return [..._pinnedIds]; }
 
-function _persistPinCache() {
-    try { localStorage.setItem('rm_pinned', JSON.stringify([..._pinnedIds])); } catch (e) {}
-}
+function _persistPinCache() { rmPinsCacheWrite(_pinnedIds); }
 
 // Reflect a single pin-state change in the UI: flip the on-card "Pinned" badge on
 // every rendered copy of the card (Portal grid + open AI Match Engine view) and,
@@ -558,11 +553,8 @@ async function loadPinnedIds() {
     } catch (e) { _pinUserId = null; }
     if (!_pinUserId) return;                         // not signed in — nothing to sync
     try {
-        const { data, error } = await _sb.from('pinned_listings')
-            .select('listing_id').eq('user_id', _pinUserId);
-        if (error) throw error;
         // Backend wins: replace the whole cache (drops any stale local-only pins).
-        _pinnedIds = new Set((data || []).map(r => String(r.listing_id)));
+        _pinnedIds = await rmPinsFetch(_sb, _pinUserId);
         _persistPinCache();
         // Re-sync every already-rendered card's badge to the fresh truth, then
         // re-filter if a Pinned view is currently active.
@@ -625,16 +617,7 @@ async function togglePin(listingId, btn) {
     if (!_pinUserId) return;   // not signed in (shouldn't happen in Portal) — local only
 
     try {
-        if (pinning) {
-            // Upsert keeps (user_id, listing_id) unique — never a duplicate pin row.
-            const { error } = await _sb.from('pinned_listings')
-                .upsert({ user_id: _pinUserId, listing_id: id }, { onConflict: 'user_id,listing_id', ignoreDuplicates: true });
-            if (error) throw error;
-        } else {
-            const { error } = await _sb.from('pinned_listings')
-                .delete().eq('user_id', _pinUserId).eq('listing_id', id);
-            if (error) throw error;
-        }
+        await rmPinSet(_sb, _pinUserId, id, pinning);   // pins-store.js (upsert / delete)
     } catch (e) {
         // Roll back so the UI matches the backend (the source of truth).
         console.warn('[Portal] pin write failed, reverting', e);

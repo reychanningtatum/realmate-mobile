@@ -405,6 +405,7 @@
 <script src="rm-track.js?v=20261019e"></script>
 <script src="match-alert.js?v=20261102d"></script>
 <script src="page-scroll-lock.js?v=20261211a"></script>
+<script src="pins-store.js?v=20261211a"></script>
 <script src="notif-badge.js?v=20261211a"></script>
 <script>
 const _sb = supabase.createClient(window.RM_ENV.url, window.RM_ENV.anonKey);
@@ -1349,11 +1350,14 @@ async function loadListing(){
     bar.style.display = 'flex';
   }
 
-  // Restore pinned state (shared with the Portal's 'rm_pinned' store)
-  try{
-    const pins = JSON.parse(localStorage.getItem('rm_pinned')||'[]');
-    if(pins.map(String).includes(String(id))) document.getElementById('ldPinBtn').classList.add('pinned');
-  }catch(e){}
+  // Restore pinned state: the cache for first paint, then the account's pins
+  // (pins-store.js — the same store the Portal reads).
+  const _pinBtn = document.getElementById('ldPinBtn');
+  _pinBtn.classList.toggle('pinned', rmPinsCacheRead().has(String(id)));
+  if(myAuthId){
+    rmPinsFetch(_sb, myAuthId).then(set => { rmPinsCacheWrite(set); _pinBtn.classList.toggle('pinned', set.has(String(id))); })
+      .catch(e => console.warn('[Listing] pin load failed', e));
+  }
 
   // Track image scroll → dots + counter
   const scroll = document.getElementById('ldImageScroll');
@@ -1451,18 +1455,29 @@ async function sendOfferLd(btn){
     showLdToast('Could not send offer');
   }
 }
-// Pin/unpin — writes to the Portal's shared 'rm_pinned' store so the post
-// appears under Live Market ▸ Pinned.
-function togglePinLd(btn){
-  const id=new URLSearchParams(location.search).get('id'); if(!id) return;
+// Pin/unpin — saved to the ACCOUNT's pins (pins-store.js, the store the Portal
+// reads), so the post appears under Live Market ▸ Pinned on every device. It
+// used to write only the local cache, which the Portal replaces on load
+// (2026-12-11). The button flips at once and flips back if the save fails.
+let _ldPinBusy = false;
+async function togglePinLd(btn){
+  const id=new URLSearchParams(location.search).get('id'); if(!id || _ldPinBusy) return;
   const sid=String(id);
-  let pins=[]; try{ pins=JSON.parse(localStorage.getItem('rm_pinned')||'[]'); }catch(e){}
-  const pinning=!pins.map(String).includes(sid);
-  if(pinning) pins.push(sid); else pins=pins.filter(p=>String(p)!==sid);
-  localStorage.setItem('rm_pinned', JSON.stringify(pins));
+  const pinning=!btn.classList.contains('pinned');
   btn.classList.toggle('pinned', pinning);
-  if(pinning) showLdToast('Pinned — find it under Live Market ▸ Pinned', 'fa-thumbtack');
-  else showLdToast('Removed from Pinned', 'fa-thumbtack');
+  _ldPinBusy = true;
+  try{
+    const { data:_a } = await _sb.auth.getUser();
+    const uid = _a?.user?.id; if(!uid) throw new Error('not signed in');
+    await rmPinSet(_sb, uid, sid, pinning);
+    const pins = rmPinsCacheRead(); if(pinning) pins.add(sid); else pins.delete(sid); rmPinsCacheWrite(pins);
+    if(pinning) showLdToast('Pinned — find it under Live Market ▸ Pinned', 'fa-thumbtack');
+    else showLdToast('Removed from Pinned', 'fa-thumbtack');
+  }catch(e){
+    console.warn('[Listing] pin save failed', e);
+    btn.classList.toggle('pinned', !pinning);
+    showLdToast(pinning ? 'Could not pin. Please try again.' : 'Could not unpin. Please try again.', 'fa-thumbtack');
+  }finally{ _ldPinBusy = false; }
 }
 function shareListing(){
   try{ navigator.clipboard.writeText(location.href); showLdToast('Link copied'); }
