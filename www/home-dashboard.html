@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="safe-area.css?v=20260915d">
   <script>if(window.self!==window.top)document.documentElement.classList.add("rm-embedded");</script>
   <link rel="stylesheet" href="desktop-nav.css?v=20260928a">
-  <link rel="stylesheet" href="home-dashboard.css?v=20261212a">
+  <link rel="stylesheet" href="home-dashboard.css?v=20261212b">
 </head>
 <body>
 
@@ -76,6 +76,13 @@
     <div class="hd-sec-head"><h2><i class="fas fa-wand-magic-sparkles hd-spark"></i> Your AI Matches</h2><button class="hd-link" onclick="hdOpenPortal('AI_ENGINE')">View All <i class="fas fa-chevron-right"></i></button></div>
     <div class="hd-rail" id="hdAiRail"><div class="hd-skel hd-skel-tall"></div><div class="hd-skel hd-skel-tall"></div></div>
   </section>
+
+  <!-- Market Insights (2026-12-12): market pulse, asking prices, supply vs demand —
+       built by market-intel.js from the posts loaded above; refreshed live. -->
+  <section class="hd-sec" id="hdMarketSec" aria-label="Market insights">
+    <div class="hd-sec-head"><h2><i class="fas fa-chart-line hd-mi-ico"></i> Market Insights</h2><span class="hd-mi-live"><i></i> Live</span></div>
+    <div class="hd-mi" id="hdMarket"><div class="hd-skel hd-skel-tall"></div></div>
+  </section>
 </main>
 
 <!-- Breakdown sheet (New Requirements / Active Opportunities). -->
@@ -118,10 +125,11 @@
 <script src="location-engine.js?v=20261211a"></script>
 <script src="developers.js?v=36"></script>
 <script src="match-engine.js?v=20261102i"></script>
+<script src="market-intel.js?v=20261212a"></script>
 <script src="notif-badge.js?v=20261211b"></script>
 <script src="nav-menu.js?v=20261030f"></script>
 <script src="rm-youtube.js?v=20261030a"></script>
-<script src="home-dashboard.js?v=20261212a"></script>
+<script src="home-dashboard.js?v=20261212b"></script>
 <link rel="stylesheet" href="customer-service.css?v=3">
 <script src="customer-service.js?v=20261019e"></script><script src="feedback.js?v=20261019e"></script>
 </body>

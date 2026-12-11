@@ -445,3 +445,81 @@ html[data-theme="dark"] .mobile-bottom-nav { background: #0f172a; border-color: 
      restore the floating bar's desktop placement (centred right of the panel). */
   .mobile-bottom-nav { left: 240px; bottom: 22px; height: 68px; }
 }
+
+/* ── Market Insights (2026-12-12): market-intel.js — pulse, asking prices, supply vs demand ── */
+.hd-mi-ico { color: var(--hd-green); }
+.hd-mi-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--hd-green); }
+.hd-mi-live i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; animation: hdMiLive 2s ease-in-out infinite; }
+@keyframes hdMiLive { 0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,.5); } 50% { box-shadow: 0 0 0 5px rgba(34,197,94,0); } }
+@media (prefers-reduced-motion: reduce) { .hd-mi-live i { animation: none; } }
+.hd-mi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 16px; }
+.hd-mi > .hd-skel { width: 100%; }
+.hd-mi-card {
+  background: var(--hd-card); border: 1px solid var(--hd-line); border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, .06); padding: 16px; min-width: 0;
+}
+.hd-mi-card h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--hd-ink); }
+.hd-mi-sub { margin: 2px 0 10px; font-size: 12px; color: var(--hd-sub); }
+.hd-mi-none { margin: 6px 0 0; font-size: 13px; color: var(--hd-sub); }
+.hd-mi-foot { margin: 10px 0 0; font-size: 11px; color: var(--hd-sub); }
+.hd-mi-dim { color: var(--hd-sub) !important; font-weight: 600 !important; }
+.hd-mi-split { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hd-line); }
+.hd-mi-row-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--hd-ink); }
+.hd-mi-row-head span { font-size: 12px; color: var(--hd-sub); }
+.hd-mi-key { display: flex; gap: 14px; margin: 6px 0 4px; font-size: 11px; color: var(--hd-sub); }
+.hd-mi-key span { display: inline-flex; align-items: center; gap: 5px; }
+.hd-mi-key i { width: 9px; height: 9px; border-radius: 2px; }
+/* A. Pulse */
+.hd-mi-pulse { display: flex; align-items: center; gap: 16px; }
+.hd-mi-donut { width: 128px; height: 128px; flex: 0 0 auto; }
+.hd-mi-donut-n { font-size: 9px; font-weight: 800; fill: var(--hd-ink); }
+.hd-mi-donut-l { font-size: 3.6px; fill: var(--hd-sub); }
+.hd-mi-types { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 6px; }
+.hd-mi-types li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--hd-ink); }
+.hd-mi-types li i { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
+.hd-mi-types li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-mi-types li b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.hd-mi-bars { display: block; width: 100%; height: auto; }
+.hd-mi-bar-n { font-size: 10px; font-weight: 700; fill: var(--hd-ink); }
+.hd-mi-axis { font-size: 10px; fill: var(--hd-sub); }
+/* B. Prices */
+.hd-mi-prices { list-style: none; margin: 0; padding: 0; }
+.hd-mi-prices li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hd-line); }
+.hd-mi-prices li:first-child { border-top: 0; padding-top: 2px; }
+.hd-mi-p-l, .hd-mi-p-r { display: flex; flex-direction: column; min-width: 0; }
+.hd-mi-p-l b { font-size: 13px; font-weight: 700; color: var(--hd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-mi-p-l span { font-size: 11px; color: var(--hd-sub); margin-top: 2px; }
+.hd-mi-p-r { align-items: flex-end; text-align: right; flex: 0 0 auto; }
+.hd-mi-p-r b { font-size: 14px; font-weight: 800; color: var(--hd-ink); font-variant-numeric: tabular-nums; }
+.hd-mi-p-r em { font-style: normal; font-size: 11px; color: var(--hd-sub); margin-top: 1px; }
+.hd-mi-p-r em.hd-mi-bud { color: #b45309; font-weight: 600; }
+.hd-mi-chg { font-size: 11px; font-weight: 700; margin-top: 1px; }
+.hd-mi-chg.up { color: #16a34a; } .hd-mi-chg.down { color: #dc2626; } .hd-mi-chg.flat { color: var(--hd-sub); }
+/* C. Supply vs demand */
+.hd-mi-dvs { display: grid; gap: 8px; margin-top: 6px; }
+.hd-mi-dv { display: grid; grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr); align-items: center; gap: 8px; }
+.hd-mi-dv-l, .hd-mi-dv-r { display: flex; align-items: center; gap: 6px; height: 12px; }
+.hd-mi-dv-l { justify-content: flex-end; }
+.hd-mi-dv-l i, .hd-mi-dv-r i { display: block; height: 10px; min-width: 0; }
+.hd-mi-dv-l i { background: #18a94f; border-radius: 5px 2px 2px 5px; }
+.hd-mi-dv-r i { background: #f59e0b; border-radius: 2px 5px 5px 2px; }
+.hd-mi-dv-l span, .hd-mi-dv-r span { font-size: 11px; font-weight: 700; color: var(--hd-ink); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.hd-mi-dv-c { font-size: 12px; font-weight: 600; text-align: center; color: var(--hd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-mi-hot { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.hd-mi-hot li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hd-mi-hot li div { display: flex; flex-direction: column; min-width: 0; }
+.hd-mi-hot b { font-size: 13px; font-weight: 700; color: var(--hd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-mi-hot span { font-size: 11px; color: var(--hd-sub); }
+.hd-mi-lead { font-style: normal; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.hd-mi-lead.buyers { background: #fef3c7; color: #92400e; }
+.hd-mi-lead.sellers { background: #dcfce7; color: #166534; }
+html[data-theme="dark"] .hd-mi-lead.buyers { background: rgba(245,158,11,.16); color: #fbbf24; }
+html[data-theme="dark"] .hd-mi-lead.sellers { background: rgba(34,197,94,.14); color: #4ade80; }
+html[data-theme="dark"] .hd-mi-p-r em.hd-mi-bud { color: #fbbf24; }
+@media (min-width: 769px) {
+  .hd-mi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hd-mi-card:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 20px; align-items: start; }
+  .hd-mi-card:first-child > h3, .hd-mi-card:first-child > .hd-mi-sub { grid-column: 1 / -1; }
+  .hd-mi-card:first-child > .hd-mi-split { margin-top: 0; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--hd-line); }
+}
+@media (max-width: 360px) { .hd-mi-donut { width: 104px; height: 104px; } .hd-mi-dv { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); } }

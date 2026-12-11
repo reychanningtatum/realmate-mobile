@@ -213,6 +213,26 @@
     overview(reqs, lsts, rows, res[1].data || []);
     hotRequirements(reqs);
     aiMatches(res[1].data || [], rows);
+    marketInsights(rows);
+  }
+
+  // ── 4. Market Insights (market-intel.js): every visible active post, mine included ──
+  function marketInsights(rows) {
+    var el = $('hdMarket');
+    if (!el || !window.RMMarketIntel) return;
+    RMMarketIntel.render(el, RMMarketIntel.compute(rows, Date.now()), { esc: esc, peso: peso });
+  }
+  // Live: any change to listings reloads Home (debounced), so the charts, counts and
+  // rails follow new, edited, sold and deleted posts without a refresh.
+  var _hdMarketTimer = null, _hdMarketChannel = null;
+  function watchListings() {
+    if (_hdMarketChannel || !sb.channel) return;
+    _hdMarketChannel = sb.channel('home-listings')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' }, function () {
+        clearTimeout(_hdMarketTimer);
+        _hdMarketTimer = setTimeout(function () { load().catch(fail); }, 1500);
+      })
+      .subscribe();
   }
 
   // ── 1. Market overview ──
@@ -432,8 +452,8 @@
   }
 
   function fail(e) {
-    ['hdReqRail', 'hdAiRail'].forEach(function (id) {
-      $(id).innerHTML = empty('fa-circle-exclamation', 'Couldn\'t load right now. Pull down or reopen Home to try again.');
+    ['hdReqRail', 'hdAiRail', 'hdMarket'].forEach(function (id) {
+      if ($(id)) $(id).innerHTML = empty('fa-circle-exclamation', 'Couldn\'t load right now. Pull down or reopen Home to try again.');
     });
     throw e; // reaches rm-bugs.js → Admin › Bug Reports
   }
@@ -608,6 +628,6 @@
     _hdLiveTimer = setTimeout(function () { load().catch(function () {}); }, 800);
   });
 
-  function start() { header(null); load().catch(fail); video(); }
+  function start() { header(null); load().catch(fail); video(); watchListings(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
