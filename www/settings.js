@@ -120,19 +120,12 @@ async function submitBugReport() {
     else showSettingsNotificationToast('Could not send right now. Please try again.', 'error');
 }
 
-/* ============================================================
-   🔒 PRIVACY — Public Account + Public Following
-   Persisted to profiles (other users read these to decide access),
-   NOT localStorage. is_public / public_follow default false (Private +
-   approval-required). See privacy-following-migration.sql + RMPriv.
-   ============================================================ */
 // Resolve the signed-in user's id WITHOUT depending on a network auth.getUser()
 // call. On mobile (WKWebView) getUser() can transiently return null when its token
-// refresh can't reach the network, which previously made privacy saves fail with a
-// bogus "not authenticated". The id we need for `.eq('id', …)` is already in the
-// locally-persisted session and the cached `user` object; the _supabase client still
-// attaches the persisted JWT to the request, so RLS passes. getSession() is local
-// (no network); the cached `user.id` is the final fallback.
+// refresh can't reach the network. The id is already in the locally-persisted
+// session and the cached `user` object; getSession() is local (no network); the
+// cached `user.id` is the final fallback. (Used by Portal Post Visibility; the
+// Privacy switches it was written for were removed 2026-12-11.)
 async function _privacyUid() {
     try {
         const { data } = await _supabase.auth.getSession();
@@ -144,51 +137,6 @@ async function _privacyUid() {
         if (u && u.id) return String(u.id);
     } catch (e) {}
     return null;
-}
-async function loadPrivacyToggles() {
-    try {
-        const uid = await _privacyUid();
-        if (!uid) return;
-        const { data } = await _supabase.from('profiles')
-            .select('is_public, public_follow').eq('id', uid).maybeSingle();
-        const pub = document.getElementById('togglePublicAccount');
-        const pf  = document.getElementById('togglePublicFollow');
-        if (pub) pub.checked = !!(data && data.is_public);
-        if (pf)  pf.checked  = !!(data && data.public_follow);
-    } catch (e) { console.warn('[Settings] loadPrivacyToggles:', e.message); }
-}
-async function _savePrivacyField(field, val, msg, toggleId) {
-    try {
-        const uid = await _privacyUid();
-        if (!uid) throw new Error('not authenticated');
-        // UPDATE the existing profile row — NOT upsert. The profile always exists for a
-        // signed-in user, and an upsert is an INSERT…ON CONFLICT: it would need INSERT
-        // RLS permission AND a value for every NOT NULL column (email, username, …), so a
-        // partial {id, is_public} payload fails with a NOT NULL violation. That was the
-        // root cause of "Could not save your privacy setting." A targeted UPDATE only
-        // needs UPDATE permission and touches just this one boolean.
-        const patch = {}; patch[field] = !!val;
-        const { data, error } = await _supabase.from('profiles')
-            .update(patch).eq('id', uid).select(field).maybeSingle();
-        if (error) throw error;
-        // RLS can silently filter an UPDATE to zero rows (no error, no row back) — treat
-        // that as a failure so the UI never claims a save that didn't persist.
-        if (!data || data[field] !== !!val) throw new Error('privacy update did not persist');
-        showSettingsNotificationToast(msg, 'success', toggleId);
-    } catch (e) {
-        console.error('[Settings] _savePrivacyField(' + field + '):', e && (e.message || e));
-        // Roll the toggle back so it reflects the real (unsaved) state.
-        const t = document.getElementById(toggleId); if (t) t.checked = !val;
-        showSettingsNotificationToast('Could not save your privacy setting. Please try again.', 'error', toggleId);
-    }
-}
-function savePublicAccountPref(isOn) {
-    _savePrivacyField('is_public', isOn,
-        isOn ? 'Your account is now Public.' : 'Your account is now Private.', 'togglePublicAccount');
-}
-function savePublicFollowPref(isOn) {
-    _savePrivacyField('public_follow', isOn,
-        isOn ? 'Anyone can now follow you without approval.' : 'Follow requests now require your approval.', 'togglePublicFollow');
 }
 
 /* ============================================================
@@ -415,7 +363,6 @@ window.onload = () => {
     initPortalNotifsToggle();
     initBugReportsToggle();
     loadAccountEmail();
-    loadPrivacyToggles();
     initBiometricToggle();
 };
 
