@@ -2381,12 +2381,27 @@ function buildCardMenu(listing, { isOwner, canDismiss, isPinned }) {
 // ── Portal UGC actions (Report / Block post / Block user) ──
 function _lcFindListing(id){ try { return (allListings||[]).find(l => String(l.id) === String(id)) || null; } catch(e){ return null; } }
 function lcReportListing(id){ const l=_lcFindListing(id); if(window.RMBR) RMBR.openReport({ type:'listing', contentId:id, userId:(l&&l.user_id)||null, userName:(l&&l.user_name)||null }); }
+// ONE block rule for the Portal list, the Match Engine and its match counts
+// (2026-12-11: the engine ignored blocks, so a blocked post / user stayed there).
+function _lmBlockedPost(l) {
+    return !!(l && window.RMBR && (RMBR.isBlocked(l.user_id, l.user_name) || RMBR.isPostBlocked('listing', l.id)));
+}
 async function lcHideListing(id){ const l=_lcFindListing(id); if(!window.RMBR) return; const label=(l&&l.user_name?l.user_name+' — ':'')+String((l&&(l.location_city||l.content))||'').slice(0,60); const ok=await RMBR.blockPost('listing', id, label||null); if(ok){ if(typeof applyFilters==='function') applyFilters(); else location.reload(); } }
 async function lcBlockUser(uid, uname){ if(!window.RMBR||!uid) return; const ok=await RMBR.blockUser(uid, uname||null); if(ok && typeof applyFilters==='function') applyFilters(); }   // the shared block state already hides every listing of theirs
 // RMBR loads asynchronously; re-filter once the block lists arrive or change so
 // blocked content never lingers on the first paint.
 document.addEventListener('rmbr:ready',  () => { if (typeof applyFilters === 'function') applyFilters(); });
-document.addEventListener('rmbr:changed', () => { if (typeof applyFilters === 'function') applyFilters(); });
+document.addEventListener('rmbr:changed', () => { if (typeof applyFilters === 'function') applyFilters(); _lmDropBlockedFromMatchView(); });
+// An open Match Engine drops the cards of a post / user just blocked (here or on
+// another device) — the same slide-out as Dismiss.
+function _lmDropBlockedFromMatchView() {
+    const box = document.getElementById('matchesContainer');
+    if (!box || typeof allListings === 'undefined') return;
+    box.querySelectorAll('[id^="lc-"]').forEach(card => {
+        const l = allListings.find(x => String(x.id) === card.id.slice(3));
+        if (_lmBlockedPost(l)) _removeMatchCard(card.id.slice(3));
+    });
+}
 
 // ── Portal post action bar ────────────────────────
 // A clean footer. For other people's posts: a non-clickable "🔥 N Offers
@@ -3453,6 +3468,7 @@ function buildMatchMap() {
             // count on a post can never disagree with the matches the engine displays:
             // exclude matches the viewer dismissed, and use the same score>0 threshold.
             if (dismissed.has(String(O.id))) return;
+            if (_lmBlockedPost(O.raw)) return;              // blocked post / user
             // Avoid Matching only affects the counts on MY OWN listings (what I see).
             if (lIsMine && _avoid.has(String(O.userId))) return;
             if (computeMatchScore(L, O).score > 0) count++;
@@ -3464,6 +3480,7 @@ function buildMatchMap() {
         parsedAll.forEach(other => {
             if (other.userId === mine.userId) return;
             if (dismissed.has(String(other.id))) return; // user dismissed this match
+            if (_lmBlockedPost(other.raw)) return;           // blocked post / user
             if (_avoid.has(String(other.userId))) return; // I chose to avoid this author
             const { score, reasons } = computeMatchScore(mine, other);
             if (score < 10) return;
@@ -3753,7 +3770,7 @@ function applyFilters() {
 
     // UGC safety (App Store Guideline 1.2): hide listings from whole-account
     // blocks (Block user) and individually blocked listings (Block post).
-    if (window.RMBR) pool = pool.filter(l => !(RMBR.isBlocked(l.user_id, l.user_name) || RMBR.isPostBlocked('listing', l.id)));
+    pool = pool.filter(l => !_lmBlockedPost(l));
 
     // Search refines the pool built above; each result keeps its relevance so the
     // sort below can put the best matches first.
@@ -4266,14 +4283,9 @@ function confirmDismissMatch(listingId) {
     };
 }
 
-function dismissMatch(listingId) {
-    const dismissed = getDismissedMatches();
-    dismissed.add(String(listingId));
-    localStorage.setItem(_dismissKey(), JSON.stringify([...dismissed]));
-    // Also record it on the shared match record (Admin › AI Matches can then see
-    // who dismissed what, and when). The phone's own list above stays the source
-    // for hiding it here.
-    try { window.RMMatchAlert?.recordDismiss?.(listingId); } catch (e) {}
+// Slide a card out of the Match Engine and refresh the match count / empty
+// state. Shared by Dismiss and by blocking (post or user).
+function _removeMatchCard(listingId) {
     // Slide the card out of the AI Match view (now a full Live Market card) and
     // refresh the match count / empty state.
     const mvCard = document.querySelector(`#matchesContainer #lc-${listingId}`)
@@ -4298,6 +4310,17 @@ function dismissMatch(listingId) {
             }
         }, 260);
     }
+}
+
+function dismissMatch(listingId) {
+    const dismissed = getDismissedMatches();
+    dismissed.add(String(listingId));
+    localStorage.setItem(_dismissKey(), JSON.stringify([...dismissed]));
+    // Also record it on the shared match record (Admin › AI Matches can then see
+    // who dismissed what, and when). The phone's own list above stays the source
+    // for hiding it here.
+    try { window.RMMatchAlert?.recordDismiss?.(listingId); } catch (e) {}
+    _removeMatchCard(listingId);
     // Re-render the market grid so the dismissed post disappears from the feed too
     if (typeof applyFilters === 'function' && document.getElementById('listingsGrid')) applyFilters();
 }
@@ -4359,6 +4382,7 @@ function showAllMatches(listingId, scrollToId, noFlash) {
         if (other.user_id === myListing.user_id) return false;
         if (isCompletedListing(other)) return false;   // completed → not matchable
         if (dismissed.has(String(other.id))) return false;
+        if (_lmBlockedPost(other)) return false;        // blocked post / user
         const { score } = computeMatchScore(parsedMine, parseListing(other));
         return score > 0;
     }).sort((a, b) => {
